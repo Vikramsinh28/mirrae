@@ -5,7 +5,11 @@
  * the click's user activation is gone by then. The caller tells the shopper to press and hold the picture instead.
  */
 
-const FILE_NAME = 'mirrae-try-on.jpg';
+const FILE_BASE_NAME = 'mirrae-try-on';
+const EXTENSION_BY_TYPE: Readonly<Record<string, string>> = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' };
+
+/** The result can be a PNG or a JPEG: the name must match the bytes, or the shopper's gallery may refuse the file. */
+export const fileNameFor = (contentType: string): string => `${FILE_BASE_NAME}.${EXTENSION_BY_TYPE[contentType] ?? 'jpg'}`;
 
 export type ShareOutcome = 'shared' | 'downloaded' | 'manual' | 'cancelled';
 
@@ -42,7 +46,9 @@ export async function shareImage(url: string, deps: ShareDeps = defaultDeps()): 
     return 'manual';
   }
 
-  const file = new File([blob], FILE_NAME, { type: blob.type || 'image/jpeg' });
+  const type = blob.type || 'image/jpeg';
+  const fileName = fileNameFor(type);
+  const file = new File([blob], fileName, { type });
   if (deps.navigator?.canShare?.({ files: [file] })) {
     try {
       await deps.navigator.share({ files: [file] });
@@ -53,6 +59,6 @@ export async function shareImage(url: string, deps: ShareDeps = defaultDeps()): 
     }
   }
 
-  deps.download(blob, FILE_NAME);
+  deps.download(blob, fileName);
   return 'downloaded';
 }
