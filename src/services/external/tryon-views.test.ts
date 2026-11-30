@@ -1,4 +1,4 @@
-import { generateExtraView } from './tryon-views';
+import { generateExtraView, parseViewLocations } from './tryon-views';
 import { TryOnProviderError } from './vertex-client';
 
 const getAccessToken = jest.fn();
@@ -135,7 +135,7 @@ describe('generateExtraView (Gemini image editing)', () => {
 
       await generateExtraView({ ...input, view: 'side' }, { onAttempt: attempt => void attempts.push(attempt) });
 
-      expect(attempts).toEqual([{ attempt: 1, outcome: 'ok', durationMs: expect.any(Number) }]);
+      expect(attempts).toEqual([{ attempt: 1, outcome: 'ok', location: 'global', durationMs: expect.any(Number) }]);
     });
 
     test('reports each rate-limited attempt, then the one that got through', async () => {
@@ -148,9 +148,9 @@ describe('generateExtraView (Gemini image editing)', () => {
       );
 
       expect(attempts).toEqual([
-        { attempt: 1, outcome: 'rate_limited', status: 429, durationMs: expect.any(Number) },
-        { attempt: 2, outcome: 'rate_limited', status: 429, durationMs: expect.any(Number) },
-        { attempt: 3, outcome: 'ok', durationMs: expect.any(Number) },
+        { attempt: 1, outcome: 'rate_limited', status: 429, location: 'global', durationMs: expect.any(Number) },
+        { attempt: 2, outcome: 'rate_limited', status: 429, location: 'global', durationMs: expect.any(Number) },
+        { attempt: 3, outcome: 'ok', location: 'global', durationMs: expect.any(Number) },
       ]);
     });
 
@@ -162,7 +162,7 @@ describe('generateExtraView (Gemini image editing)', () => {
         generateExtraView({ ...input, view: 'side' }, { retryDelaysMs: [1], sleep: async () => undefined, onAttempt: attempt => void attempts.push(attempt) })
       ).rejects.toMatchObject({ status: 503 });
 
-      expect(attempts).toEqual([{ attempt: 1, outcome: 'error', status: 503, durationMs: expect.any(Number) }]);
+      expect(attempts).toEqual([{ attempt: 1, outcome: 'error', status: 503, location: 'global', durationMs: expect.any(Number) }]);
     });
 
     test('a failing observer never breaks the view', async () => {
@@ -178,6 +178,95 @@ describe('generateExtraView (Gemini image editing)', () => {
       );
 
       expect(Array.from(result.bytes)).toEqual([5, 6, 7]);
+    });
+  });
+
+  describe('spreads calls over several locations (each location has its own image quota)', () => {
+    const rateLimited = () => json({ error: { message: 'quota details' } }, 429);
+    const hostOf = (call: number) => new URL(String(fetchSpy.mock.calls[call][0])).host;
+    const pathOf = (call: number) => new URL(String(fetchSpy.mock.calls[call][0])).pathname;
+
+    test('a 429 moves straight on to the next location, without waiting', async () => {
+      const sleeps: number[] = [];
+      fetchSpy.mockResolvedValueOnce(rateLimited()).mockResolvedValueOnce(withImage());
+      const started: string[] = [];
+
+      const result = await generateExtraView(
+        { ...input, view: 'side' },
+        { locations: ['us-central1', 'us-east1'], sleep: async ms => void sleeps.push(ms), onAttempt: a => void started.push(`${a.location}:${a.outcome}`) }
+      );
+
+      expect(Array.from(result.bytes)).toEqual([5, 6, 7]);
+      expect(sleeps).toEqual([]);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(new Set([hostOf(0), hostOf(1)]).size).toBe(2);
+      expect(started).toHaveLength(2);
+      expect(started.every(entry => /^(us-central1|us-east1):/.test(entry))).toBe(true);
+    });
+
+    test('waits only after every location said 429, then starts a new round', async () => {
+      const sleeps: number[] = [];
+      fetchSpy.mockImplementation(async () => rateLimited());
+
+      await expect(
+        generateExtraView({ ...input, view: 'back' }, { locations: ['us-central1', 'us-east1'], retryDelaysMs: [5], sleep: async ms => void sleeps.push(ms) })
+      ).rejects.toMatchObject({ status: 429 });
+
+      expect(fetchSpy).toHaveBeenCalledTimes(4);
+      expect(sleeps).toEqual([5]);
+    });
+
+    test('successive views start on different locations', async () => {
+      fetchSpy.mockImplementation(async () => withImage());
+      const options = { locations: ['us-central1', 'us-east1', 'us-west1'] };
+
+      await generateExtraView({ ...input, view: 'side' }, options);
+      await generateExtraView({ ...input, view: 'back' }, options);
+      await generateExtraView({ ...input, view: 'side' }, options);
+
+      expect(new Set([hostOf(0), hostOf(1), hostOf(2)]).size).toBe(3);
+    });
+
+    test('calls the regional endpoint for a region and the global one for global', async () => {
+      fetchSpy.mockImplementation(async () => withImage());
+
+      await generateExtraView({ ...input, view: 'side' }, { locations: ['global'] });
+      expect(hostOf(0)).toBe('aiplatform.googleapis.com');
+      expect(pathOf(0)).toContain('/locations/global/');
+    });
+
+    test('does not move on to another location for an error that is not a rate limit', async () => {
+      fetchSpy.mockImplementation(async () => json({ error: {} }, 500));
+
+      await expect(
+        generateExtraView({ ...input, view: 'side' }, { locations: ['us-central1', 'us-east1'], sleep: async () => undefined })
+      ).rejects.toMatchObject({ status: 500 });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    test('with no setting it uses the global location only, as before', async () => {
+      delete process.env.VERTEX_VIEWS_LOCATIONS;
+      fetchSpy.mockImplementation(async () => rateLimited());
+
+      await generateExtraView({ ...input, view: 'side' }, { retryDelaysMs: [1], sleep: async () => undefined }).catch(() => undefined);
+
+      expect(new Set([hostOf(0), hostOf(1)])).toEqual(new Set(['aiplatform.googleapis.com']));
+    });
+  });
+
+  describe('parseViewLocations (the VERTEX_VIEWS_LOCATIONS setting)', () => {
+    test('reads a comma list and trims it', () => {
+      expect(parseViewLocations(' global, us-central1 ,us-east4')).toEqual(['global', 'us-central1', 'us-east4']);
+    });
+
+    test('drops duplicates and anything that is not a location name', () => {
+      expect(parseViewLocations('global,global,evil.com/x,US-CENTRAL1,us-east1,;rm')).toEqual(['global', 'us-east1']);
+    });
+
+    test('falls back to global when nothing usable is set', () => {
+      expect(parseViewLocations(undefined)).toEqual(['global']);
+      expect(parseViewLocations('')).toEqual(['global']);
+      expect(parseViewLocations('nonsense!')).toEqual(['global']);
     });
   });
 

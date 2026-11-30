@@ -397,10 +397,10 @@ describe('TryOnService.processJob', () => {
       test('logs each extra view with its attempts and how many were rate limited', async () => {
         (generateExtraView as jest.Mock).mockImplementation(async ({ view }: { view: string }, options: { onAttempt: (a: unknown) => void }) => {
           if (view === 'side') {
-            options.onAttempt({ attempt: 1, outcome: 'rate_limited', status: 429, durationMs: 40 });
-            options.onAttempt({ attempt: 2, outcome: 'ok', durationMs: 12_000 });
+            options.onAttempt({ attempt: 1, outcome: 'rate_limited', status: 429, location: 'global', durationMs: 40 });
+            options.onAttempt({ attempt: 2, outcome: 'ok', location: 'us-east1', durationMs: 12_000 });
           } else {
-            options.onAttempt({ attempt: 1, outcome: 'ok', durationMs: 9_000 });
+            options.onAttempt({ attempt: 1, outcome: 'ok', location: 'us-central1', durationMs: 9_000 });
           }
           return { bytes: new Uint8Array([9]), contentType: 'image/png' };
         });
@@ -409,11 +409,11 @@ describe('TryOnService.processJob', () => {
 
         expect(logged()).toContainEqual({
           event: 'tryon_extra_view', jobId: 'job-1', view: 'side', delivered: true,
-          attempts: 2, rateLimited: 1, lastAttemptMs: 12_000, totalMs: expect.any(Number),
+          attempts: 2, rateLimited: 1, lastAttemptMs: 12_000, lastLocation: 'us-east1', totalMs: expect.any(Number),
         });
         expect(logged()).toContainEqual({
           event: 'tryon_extra_view', jobId: 'job-1', view: 'back', delivered: true,
-          attempts: 1, rateLimited: 0, lastAttemptMs: 9_000, totalMs: expect.any(Number),
+          attempts: 1, rateLimited: 0, lastAttemptMs: 9_000, lastLocation: 'us-central1', totalMs: expect.any(Number),
         });
       });
 
