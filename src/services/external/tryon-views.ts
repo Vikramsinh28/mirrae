@@ -12,7 +12,32 @@ import { TryOnProviderError, vertexModelUrl, vertexPost } from './vertex-client'
  */
 
 const VIEWS_MODEL_ID = process.env.VERTEX_VIEWS_MODEL || 'gemini-2.5-flash-image';
-const VIEWS_LOCATION = 'global';
+// Where the model runs. Each location has its own image-generation quota (2 requests per minute per project, which
+// cannot be raised on the global endpoint), so several locations give several quotas. Settable with
+// VERTEX_VIEWS_LOCATIONS, e.g. "global,us-central1,us-east1". Unset means global only, as before. Keep regions in the
+// United States: the privacy policy says photos are processed there; another region needs a policy change first.
+const LOCATION_PATTERN = /^(global|[a-z]+-[a-z]+[0-9]+)$/;
+const DEFAULT_LOCATIONS: readonly string[] = ['global'];
+
+/** Reads the VERTEX_VIEWS_LOCATIONS setting; anything that is not a location name is dropped (it ends up in a URL). */
+export function parseViewLocations(setting: string | undefined): string[] {
+  const names = (setting ?? '')
+    .split(',')
+    .map(name => name.trim())
+    .filter(name => LOCATION_PATTERN.test(name));
+  const unique = [...new Set(names)];
+  return unique.length > 0 ? unique : [...DEFAULT_LOCATIONS];
+}
+
+// Each view starts on the next location so calls spread out even when nothing is rate limited. One process serves
+// all traffic (see CLAUDE.md), so a plain counter is enough.
+let nextStartIndex = 0;
+
+function inRotatedOrder(locations: readonly string[]): string[] {
+  const start = nextStartIndex % locations.length;
+  nextStartIndex = (nextStartIndex + 1) % locations.length;
+  return [...locations.slice(start), ...locations.slice(0, start)];
+}
 // ~45s alone, up to ~90s under rate-limit pressure.
 const DEFAULT_TIMEOUT_MS = 100_000;
 
@@ -58,14 +83,17 @@ export interface ExtraViewInput {
 
 const RATE_LIMITED_STATUS = 429;
 // A new project's Gemini quota is low and extra views run in parallel, so a 429 is common: wait and retry.
+// Waits between rounds: a round is one try in every location. With one location this is the old retry.
 const DEFAULT_RETRY_DELAYS_MS = [4_000, 8_000];
 const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /** One request to the model, reported after it finishes so slow or rate-limited views can be diagnosed. */
 export interface ExtraViewAttempt {
-  /** 1 for the first request, 2 for the first retry, and so on. */
+  /** 1 for the first request, 2 for the next one, and so on. */
   attempt: number;
   outcome: 'ok' | 'rate_limited' | 'error';
+  /** The Vertex location this request went to. */
+  location: string;
   /** HTTP status of the provider answer, when there was one. */
   status?: number;
   durationMs: number;
@@ -73,8 +101,10 @@ export interface ExtraViewAttempt {
 
 export interface ExtraViewOptions {
   timeoutMs?: number;
-  /** Waits before each retry after a 429; empty means never retry. */
+  /** Waits before each new round after every location said 429; empty means never start another round. */
   retryDelaysMs?: readonly number[];
+  /** Locations to use; defaults to the VERTEX_VIEWS_LOCATIONS setting. */
+  locations?: readonly string[];
   sleep?: (ms: number) => Promise<void>;
   /** Called after every attempt. An observer that throws never affects the view. */
   onAttempt?: (attempt: ExtraViewAttempt) => void;
@@ -82,10 +112,11 @@ export interface ExtraViewOptions {
 
 async function requestExtraView(
   { view, frontImage, garmentBase64, garmentContentType }: ExtraViewInput,
-  timeoutMs: number
+  timeoutMs: number,
+  location: string
 ): Promise<TryOnImage> {
   const body = await vertexPost(
-    vertexModelUrl(VIEWS_MODEL_ID, 'generateContent', VIEWS_LOCATION),
+    vertexModelUrl(VIEWS_MODEL_ID, 'generateContent', location),
     {
       contents: [
         {
@@ -126,26 +157,37 @@ export async function generateExtraView(
     retryDelaysMs = DEFAULT_RETRY_DELAYS_MS,
     sleep = defaultSleep,
     onAttempt,
+    locations = parseViewLocations(process.env.VERTEX_VIEWS_LOCATIONS),
   }: ExtraViewOptions = {}
 ): Promise<TryOnImage> {
-  for (let attempt = 1; ; attempt++) {
-    const startedAt = Date.now();
-    try {
-      const image = await requestExtraView(input, timeoutMs);
-      report(onAttempt, { attempt, outcome: 'ok', durationMs: Date.now() - startedAt });
-      return image;
-    } catch (error) {
-      const status = error instanceof TryOnProviderError ? error.status : undefined;
-      const rateLimited = status === RATE_LIMITED_STATUS;
-      report(onAttempt, {
-        attempt,
-        outcome: rateLimited ? 'rate_limited' : 'error',
-        ...(status === undefined ? {} : { status }),
-        durationMs: Date.now() - startedAt,
-      });
-      const delay = retryDelaysMs.at(attempt - 1);
-      if (!rateLimited || delay === undefined) throw error;
-      await sleep(delay);
+  const order = inRotatedOrder(locations);
+  let attempt = 0;
+  for (let round = 0; ; round++) {
+    let lastRateLimit: unknown;
+    for (const location of order) {
+      attempt += 1;
+      const startedAt = Date.now();
+      try {
+        const image = await requestExtraView(input, timeoutMs, location);
+        report(onAttempt, { attempt, outcome: 'ok', location, durationMs: Date.now() - startedAt });
+        return image;
+      } catch (error) {
+        const status = error instanceof TryOnProviderError ? error.status : undefined;
+        const rateLimited = status === RATE_LIMITED_STATUS;
+        report(onAttempt, {
+          attempt,
+          outcome: rateLimited ? 'rate_limited' : 'error',
+          ...(status === undefined ? {} : { status }),
+          location,
+          durationMs: Date.now() - startedAt,
+        });
+        // Only a rate limit is worth another location: it is that location's quota, not the request, that is full.
+        if (!rateLimited) throw error;
+        lastRateLimit = error;
+      }
     }
+    const delay = retryDelaysMs.at(round);
+    if (delay === undefined) throw lastRateLimit;
+    await sleep(delay);
   }
 }

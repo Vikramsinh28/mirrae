@@ -153,3 +153,15 @@ gcloud scheduler jobs create http mirrae-purge-monthly --location $REGION --sche
 ```
 
 Checked on 2026-11-30: a dry run (same job without `--apply`) read the production database and found 0 old records; after switching to `--apply` a forced Scheduler run started an execution that succeeded. **No record has actually been deleted yet** because none is older than 180 days: the delete path has only run against the dev database in the past. The job uses the `migrate:latest` image, so it needs a rebuild (`gcloud builds submit`, step 5) whenever the script or `tryon-retention.ts` changes. To stop it: `gcloud scheduler jobs pause mirrae-purge-monthly --location $REGION`.
+
+## Spreading the side and back views over regions
+
+Gemini image calls are limited to 2 per minute per location, and the global limit cannot be raised (see `CLAUDE.md`). The code can use several locations; it does so only when the setting is present (default is `global` only):
+
+```bash
+gcloud run services update mirrae --region $REGION \
+  --update-env-vars VERTEX_VIEWS_LOCATIONS=global,us-central1,us-east1,us-east4,us-west1
+```
+
+To go back to global only: `gcloud run services update mirrae --region $REGION --remove-env-vars VERTEX_VIEWS_LOCATIONS`. Each change makes a new revision. Check it worked with the `tryon_extra_view` log lines: `rateLimited` should stay 0 and `lastLocation` should vary. Keep to US regions: the privacy policy says photos are processed in the United States. The same list is what the success of a live try-on in each region proves (the 2026-12-01 probe only sent text).
+

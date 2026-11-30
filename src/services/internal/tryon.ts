@@ -209,7 +209,7 @@ function logExtraViewTiming(
     delivered,
     attempts: attempts.length,
     rateLimited: attempts.filter(attempt => attempt.outcome === 'rate_limited').length,
-    ...(last ? { lastAttemptMs: last.durationMs } : {}),
+    ...(last ? { lastAttemptMs: last.durationMs, lastLocation: last.location } : {}),
     ...(last?.status === undefined ? {} : { lastStatus: last.status }),
     totalMs,
   });
