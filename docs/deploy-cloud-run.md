@@ -136,3 +136,20 @@ The Hostinger email (`support@mirrae.org`) uses MX records, which sit next to th
 ## Updating later
 
 Run step 5 (build), step 6 if a migration was added, then `gcloud run deploy mirrae --image $IMG/mirrae:latest --region $REGION`. To go back: `gcloud run services update-traffic mirrae --region $REGION --to-revisions <older revision>=100`.
+
+## Monthly record purge (set up 2026-12-01)
+
+The privacy policy says try-on records (no photos) are kept up to about 180 days. `scripts/purge-tryon-jobs.ts` does the deleting; a Cloud Run job runs it from the `migrate` image (which has `tsx` and the script) and Cloud Scheduler starts that job on the 1st of every month at 03:00 India time.
+
+```bash
+gcloud services enable cloudscheduler.googleapis.com
+gcloud run jobs create mirrae-purge --region $REGION --image $IMG/migrate:latest --service-account $SA \
+  --set-cloudsql-instances $PROJECT:$REGION:mirrae-db --set-secrets POSTGRES_URL=postgres-url:latest \
+  --command pnpm --args exec,tsx,scripts/purge-tryon-jobs.ts,--apply --max-retries 0 --task-timeout 300
+gcloud run jobs add-iam-policy-binding mirrae-purge --region $REGION --member serviceAccount:$SA --role roles/run.invoker
+gcloud scheduler jobs create http mirrae-purge-monthly --location $REGION --schedule '0 3 1 * *' --time-zone Asia/Kolkata \
+  --uri "https://run.googleapis.com/v2/projects/$PROJECT/locations/$REGION/jobs/mirrae-purge:run" \
+  --http-method POST --oauth-service-account-email $SA
+```
+
+Checked on 2026-11-30: a dry run (same job without `--apply`) read the production database and found 0 old records; after switching to `--apply` a forced Scheduler run started an execution that succeeded. **No record has actually been deleted yet** because none is older than 180 days: the delete path has only run against the dev database in the past. The job uses the `migrate:latest` image, so it needs a rebuild (`gcloud builds submit`, step 5) whenever the script or `tryon-retention.ts` changes. To stop it: `gcloud scheduler jobs pause mirrae-purge-monthly --location $REGION`.

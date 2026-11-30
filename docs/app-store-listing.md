@@ -39,8 +39,8 @@ Written 2026-11-22. Every claim below is something the app does today (checked a
 
 | Item | Requirement (as I remember it; verify) | Plan |
 |---|---|---|
-| App icon | 1200 × 1200, PNG or JPEG | Use the Mirrae arch mark on the site's dark or paper background; **not made yet** |
-| Screenshots | 3 to 6, same size, desktop | 1) product page with the Try it on button; 2) the consent and upload dialog; 3) a three-view result; 4) the embedded admin page with credits; 5) the usage and conversion report. Capture from the dev store with the stock-photo result; label as illustrative |
+| App icon | 1200 × 1200, PNG or JPEG | Made: `app-store/app-icon-1200.png` (the Mirrae arch mark in paper on forest green, 1200 × 1200) |
+| Screenshots | 3 to 6, same size, desktop | 1) product page with the Try it on button; 2) the consent and upload dialog; 3) a three-view result; 4) the embedded admin page with credits; 5) the usage and conversion report. Retaken 2026-12-01 in `app-store/` (1600 × 900, captioned) on the dev store with one product (a single light blue formal shirt, AI-generated product photo) and an AI-generated person photo, both labelled as illustrations: empty cart, no Shopify preview bar or Sidekick bar (both hidden in the browser for the capture only), 40 credits so no low-credit warning, result shirt matches the product. Screenshots 4 and 5 show dev-store test data (8 try-ons, 1 added to cart, 0 saved or shared): not a claim about real stores. The storefront looks like a different theme from the first set (theme name not checked). Not rechecked: the exact pixel size and file-type limits in the Dev Dashboard form |
 | Demo video (optional) | 30 to 90 s | Screen recording of the same flow |
 
 The people in the stock photos used on the marketing site have no model release: use generated or consented photos in screenshots, not those.
@@ -68,12 +68,12 @@ If the reviewer cannot supply a person photo, point them to a stock full-body ph
 
 | Check | Status |
 |---|---|
-| Privacy policy and terms live at the URLs above | Live in this branch; needs merge and deploy |
-| `shopify app deploy` with production URLs | Released as `mirrae-3`; the toml change is on `feat/shopify-production-urls`, not yet on `main` |
+| Privacy policy and terms live at the URLs above | Live at `https://mirrae.org/privacy-policy` and `/terms-of-services` as draft v0.1 (PR 22 merged, deployed); text is still pending a lawyer's review |
+| `shopify app deploy` with production URLs | Toml with production URLs is on `main` (PR 23). In use on 2026-11-30: the embedded page, the widget and a test purchase all ran against `mirrae.org`. Re-check that the released version in the Dev Dashboard shows `https://mirrae.org` URLs before submitting |
 | Billing in test mode (`SHOPIFY_BILLING_LIVE=false`) so reviewers are not charged | Set |
 | App embed saved and button visible on a fresh install | Verified on the dev store (Dawn) |
 | Billing-live flip planned for approval day (after the revenue-share check and legal) | Not done |
 | Support mailbox `connect@mirrae.org` receives mail | Not confirmed |
 | Phone number decision | Open |
-| Icon and screenshots | Not made |
+| Icon and screenshots | Done in `app-store/` (retaken 2026-12-01); you look at them and approve |
 | Listing copy approved by you | This file |
