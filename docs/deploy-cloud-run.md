@@ -160,8 +160,10 @@ Gemini image calls are limited to 2 per minute per location, and the global limi
 
 ```bash
 gcloud run services update mirrae --region $REGION \
-  --update-env-vars VERTEX_VIEWS_LOCATIONS=global,us-central1,us-east1,us-east4,us-west1
+  --update-env-vars "^@^VERTEX_VIEWS_LOCATIONS=global,us-central1,us-east1,us-east4,us-west1"
 ```
 
-To go back to global only: `gcloud run services update mirrae --region $REGION --remove-env-vars VERTEX_VIEWS_LOCATIONS`. Each change makes a new revision. Check it worked with the `tryon_extra_view` log lines: `rateLimited` should stay 0 and `lastLocation` should vary. Keep to US regions: the privacy policy says photos are processed in the United States. The same list is what the success of a live try-on in each region proves (the 2026-12-01 probe only sent text).
+The `^@^` prefix makes `@` the separator between variables: without it gcloud reads the commas inside the value as separators and the command fails (seen on 2026-12-01).
+
+To go back to global only: `gcloud run services update mirrae --region $REGION --remove-env-vars VERTEX_VIEWS_LOCATIONS`. Each change makes a new revision. Check it worked with the `tryon_extra_view` log lines: `rateLimited` should stay 0 and `lastLocation` should vary. Keep to US regions: the privacy policy says photos are processed in the United States. **Live result (2026-12-01, revision `mirrae-00006-jsj`):** 6 three-view try-ons, 3 at a time, gave 12 extra views, all delivered, 0 rate limited, spread over global (3), us-central1 (3), us-east1 (2), us-east4 (2) and us-west1 (2), so image output works in all five. Regional views took about 12 to 21 s against about 9 to 10 s for global (one request each; not a controlled comparison).
 
