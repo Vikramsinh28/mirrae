@@ -11,6 +11,10 @@ export const BUTTON_CSS = `
 .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
 .btn:focus-visible { outline: 3px solid #fff; outline-offset: -6px; box-shadow: 0 0 0 3px var(--mirrae-color); }
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:hover { transform: none; } }
+/* Inline placement: a full-width button under the store's Buy buttons instead of a floating pill. */
+.btn.inline { display: flex; justify-content: center; width: 100%; padding: 14px 20px; border-radius: 8px; box-shadow: none; }
+.btn.inline:hover { transform: none; box-shadow: none; filter: brightness(1.15); }
+.btn.inline:focus-visible { box-shadow: 0 0 0 3px var(--mirrae-color); }
 `;
 
 export const MODAL_CSS = `

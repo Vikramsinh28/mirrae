@@ -22,6 +22,7 @@
     data-color="{{ block.settings.color }}"
     {%- if block.settings.label != blank %} data-label="{{ block.settings.label | escape }}"{% endif -%}
     {%- if block.settings.target != blank %} data-target="{{ block.settings.target | escape }}"{% endif %}
+    data-placement="{{ block.settings.placement }}"
     data-position="{{ block.settings.corner }}"
     data-offset="{{ block.settings.bottom_offset }}"
     async
@@ -47,9 +48,20 @@
     { "type": "text", "id": "label", "label": "Button text", "info": "Leave empty for the default, in the shopper's language." },
     {
       "type": "select",
+      "id": "placement",
+      "label": "Button placement",
+      "info": "Under the Add to cart button shows a full-width button below your Buy buttons on product pages. If your theme's product form is not found, the floating button is used instead.",
+      "options": [
+        { "value": "floating", "label": "Floating in a corner" },
+        { "value": "inline", "label": "Under the Add to cart button" }
+      ],
+      "default": "floating"
+    },
+    {
+      "type": "select",
       "id": "corner",
       "label": "Floating button corner",
-      "info": "Right and left swap on right-to-left pages. Ignored when the button is placed inside an element below.",
+      "info": "Right and left swap on right-to-left pages. Used only by the floating button.",
       "options": [
         { "value": "bottom-end", "label": "Bottom right" },
         { "value": "bottom-start", "label": "Bottom left" }
@@ -60,7 +72,7 @@
       "type": "range",
       "id": "bottom_offset",
       "label": "Lift the floating button",
-      "info": "Raise it if it covers your Buy button or a sticky bar.",
+      "info": "Raise it if it covers your Buy button or a sticky bar. Used only by the floating button.",
       "min": 0,
       "max": 200,
       "step": 10,
