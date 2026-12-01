@@ -77,3 +77,6 @@ If the reviewer cannot supply a person photo, point them to a stock full-body ph
 | Phone number decision | Open |
 | Icon and screenshots | Done in `app-store/` (retaken 2026-12-01); you look at them and approve |
 | Listing copy approved by you | This file |
+
+**Screencast (made 2026-12-01):** `public/review/screencast.mp4`, served at `https://mirrae.org/review/screencast.mp4` once deployed (3:08, 1280 x 720, captions only, no audio; no login or credentials shown). It is a captioned slideshow of real screenshots from the dev store (admin page, theme embed, try-on with front, side and back results, add to cart, Shopify's test-charge approval page cancelled), not a live screen recording, and was made with a Swift script from the captures (not kept in the repo). Shopify's form says it accepts a YouTube link or a video file that opens without a sign-in: if a reviewer prefers YouTube, upload this same file there as unlisted. A real screen recording with voice would be better if there is time.
+
