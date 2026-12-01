@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Mirrae widget demo</title>
+  <meta property="og:type" content="product">
   <style>
     body { font-family: Georgia, serif; margin: 0; background: #f6f3ee; color: #222; }
     main { max-width: 720px; margin: 0 auto; padding: 24px 16px 120px; }
@@ -84,6 +85,7 @@
       if (params.get('color')) script.dataset.color = params.get('color');
       if (params.get('views')) script.dataset.views = params.get('views');
       if (params.get('slot')) script.dataset.target = '#try-on-slot';
+      if (params.get('placement')) script.dataset.placement = params.get('placement');
       if (params.get('position')) script.dataset.position = params.get('position');
       if (params.get('offset')) script.dataset.offset = params.get('offset');
       document.body.appendChild(script);

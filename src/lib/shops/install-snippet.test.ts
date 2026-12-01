@@ -36,6 +36,12 @@ describe('buildInstallSnippet', () => {
     );
   });
 
+  test('adds the inline placement only when it is chosen', () => {
+    expect(buildInstallSnippet({ ...base, placement: 'inline' })).toBe(
+      ['<script async src="https://app.mirrae.test/widget.js"', '  data-shop-key="pk_live_abc"', '  data-placement="inline"></script>'].join('\n')
+    );
+  });
+
   test('adds the corner and the lift only when they differ from the defaults', () => {
     expect(buildInstallSnippet({ ...base, position: 'bottom-start', offset: 96 })).toBe(
       [
@@ -55,6 +61,8 @@ describe('buildInstallSnippet', () => {
     ['an empty placement', { target: '' }],
     ['a colour that is not a hex code', { color: 'red' }],
     ['an unknown language', { lang: 'xx' as never }],
+    ['the default placement', { placement: 'floating' as const }],
+    ['a placement the widget does not know', { placement: 'beside' as never }],
     ['the default corner', { position: 'bottom-end' as const }],
     ['a corner the widget does not know', { position: 'top-end' as never }],
     ['the default lift', { offset: 20 }],

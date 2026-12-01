@@ -57,6 +57,12 @@ describe('readConfig', () => {
     expect(read({ position: 'top-end', offset: '9999' })).toMatchObject({ position: 'bottom-end', offset: 20 });
   });
 
+  test('keeps the floating button unless the merchant asks for the inline one', () => {
+    expect(read().placement).toBe('floating');
+    expect(read({ placement: 'inline' }).placement).toBe('inline');
+    expect(read({ placement: 'beside' }).placement).toBe('floating');
+  });
+
   test('resolves a relative product image against the page and keeps an absolute one', () => {
     expect(read({ productImage: '/cdn/shirt.jpg' }).productImage).toBe('https://shop.example.com/cdn/shirt.jpg');
     expect(read({ productImage: 'https://cdn.shopify.com/a.png' }).productImage).toBe('https://cdn.shopify.com/a.png');

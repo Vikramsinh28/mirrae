@@ -4,6 +4,7 @@ import type { WidgetConfig } from './config';
 import { floatingStyle } from './floating-position';
 import { HOST_TAG } from './host';
 import { directionOf, errorText, STRINGS, type Strings } from './i18n';
+import { findInlineAnchor, isProductPage, type AnchorDocument } from './placement';
 import { findProductImage } from './product-image';
 import { shareImage } from './share';
 import { BUTTON_CSS, MODAL_CSS } from './styles';
@@ -344,15 +345,60 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
 
   // The launcher button
   const { host: buttonHost, root: buttonRoot } = shadowHost(BUTTON_CSS, config.color);
-  buttonRoot.append(el('button', { type: 'button', class: 'btn', onclick: open }, config.label ?? strings.buttonLabel));
+  const button = el('button', { type: 'button', class: 'btn', onclick: open }, config.label ?? strings.buttonLabel);
+  buttonRoot.append(button);
 
-  const target = config.target ? document.querySelector(config.target) : null;
-  if (target) {
-    target.append(buttonHost);
-  } else {
+  const isProduct = () =>
+    isProductPage({
+      pathname: location.pathname,
+      metaContent: name => document.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content') ?? undefined,
+    });
+  const anchorDocument: AnchorDocument<Element> = {
+    queryAll: selector => [...document.querySelectorAll(selector)],
+    isVisible: element => element.getClientRects().length > 0,
+    hasSubmit: form => form.querySelector('button[name="add"], [type="submit"]') !== null,
+  };
+  const wantsInline = config.placement === 'inline' && !config.target;
+  const inlineAnchor = () => (wantsInline && isProduct() ? findInlineAnchor(anchorDocument) : null);
+
+  const placeFloating = () => {
     // Set one property at a time: replacing the whole style attribute would wipe the host's --mirrae-color.
     Object.entries(floatingStyle(config.position, config.offset)).forEach(([property, value]) => buttonHost.style.setProperty(property, value));
     document.body.append(buttonHost);
+  };
+
+  const placeInline = (anchor: Element) => {
+    Object.keys(floatingStyle(config.position, config.offset)).forEach(property => buttonHost.style.removeProperty(property));
+    button.classList.add('inline');
+    buttonHost.style.setProperty('display', 'block');
+    buttonHost.style.setProperty('width', '100%');
+    // So it also takes its own row when the anchor sits in a wrapping flex row or a grid.
+    buttonHost.style.setProperty('flex-basis', '100%');
+    buttonHost.style.setProperty('grid-column', '1 / -1');
+    buttonHost.style.setProperty('margin-top', '12px');
+    anchor.after(buttonHost);
+  };
+
+  const target = config.target ? document.querySelector(config.target) : null;
+  const anchor = inlineAnchor();
+  if (target) {
+    target.append(buttonHost);
+  } else if (anchor) {
+    placeInline(anchor);
+  } else {
+    placeFloating();
+    // A theme may draw its product form after this script ran. The floating button is already there for the
+    // shopper; once the page has loaded, move it under the form if the form turned up.
+    if (wantsInline && isProduct() && document.readyState !== 'complete') {
+      window.addEventListener(
+        'load',
+        () => {
+          const lateAnchor = inlineAnchor();
+          if (lateAnchor) placeInline(lateAnchor);
+        },
+        { once: true }
+      );
+    }
   }
 
   return { open };

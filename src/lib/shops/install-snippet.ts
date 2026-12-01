@@ -4,6 +4,7 @@
  */
 
 import { DEFAULT_OFFSET_PX, DEFAULT_POSITION, MAX_OFFSET_PX, parsePosition, type ButtonPosition } from '@/widget/floating-position';
+import { DEFAULT_PLACEMENT, parsePlacement, type ButtonPlacement } from '@/widget/placement';
 
 export type SnippetLanguage = 'auto' | 'en' | 'hi' | 'ar';
 
@@ -15,6 +16,8 @@ export interface SnippetOptions {
   label?: string;
   views?: 'single' | 'multi';
   target?: string;
+  /** 'inline' puts the button under the store's Buy buttons; only written when it is not the default. */
+  placement?: ButtonPlacement;
   /** Corner of the floating button; only written when it is not the default. */
   position?: ButtonPosition;
   /** Pixels the floating button is lifted from the bottom; only written when it is not the default. */
@@ -38,6 +41,7 @@ export function buildInstallSnippet({
   label,
   views,
   target,
+  placement,
   position,
   offset,
   productImage,
@@ -49,6 +53,7 @@ export function buildInstallSnippet({
   if (label?.trim()) options.push(['data-label', label.trim().slice(0, MAX_LABEL_LENGTH)]);
   if (views === 'single') options.push(['data-views', 'single']);
   if (target?.trim()) options.push(['data-target', target.trim()]);
+  if (placement && parsePlacement(placement) !== DEFAULT_PLACEMENT) options.push(['data-placement', parsePlacement(placement)]);
   // Checked at run time too: a value that is not a known corner would only produce a snippet that silently does nothing.
   if (position && parsePosition(position) !== DEFAULT_POSITION) options.push(['data-position', parsePosition(position)]);
   if (offset !== undefined && Number.isInteger(offset) && offset >= 0 && offset <= MAX_OFFSET_PX && offset !== DEFAULT_OFFSET_PX) {

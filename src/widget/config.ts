@@ -1,5 +1,6 @@
 import { parseOffset, parsePosition, type ButtonPosition } from './floating-position';
 import { resolveLocale, type Locale } from './i18n';
+import { parsePlacement, type ButtonPlacement } from './placement';
 
 /** Reads the merchant's settings from the script tag's data-* attributes, trusting none of them. */
 
@@ -18,6 +19,8 @@ export interface WidgetConfig {
   label?: string;
   /** CSS selector of the element the button is placed in; floating button when absent. */
   target?: string;
+  /** 'inline' puts the button under the store's Buy buttons on product pages; floating otherwise (and as the fallback). */
+  placement: ButtonPlacement;
   /** Corner of the floating button (ignored when it is placed inside a target). */
   position: ButtonPosition;
   /** How far the floating button is lifted from the bottom edge, in pixels. */
@@ -95,6 +98,7 @@ export function readConfig(script: ScriptLike, { pageUrl, pageLang }: PageInfo):
     color: color && HEX_COLOR.test(color) ? color : DEFAULT_COLOR,
     label,
     target: clean(dataset.target),
+    placement: parsePlacement(clean(dataset.placement)),
     position: parsePosition(clean(dataset.position)),
     offset: parseOffset(dataset.offset),
     productImage: resolveUrl(dataset.productImage, pageUrl),
