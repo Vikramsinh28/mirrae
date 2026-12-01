@@ -15,6 +15,17 @@ describe('widget files in the route config', () => {
   });
 });
 
+describe('sample photos for Shopify app reviewers', () => {
+  test.each(['/review/sample-shirt.jpg', '/review/sample-person.jpg'])('%s is registered and public so a reviewer can download it', path => {
+    expect(isRouteConfigured(path)).toBe(true);
+    expect(isPublicRoute(request(path, 'GET'))).toBe(true);
+  });
+
+  test('only files under /review are opened, not the folder name alone elsewhere', () => {
+    expect(isRouteConfigured('/reviews-private/secret.jpg')).toBe(false);
+  });
+});
+
 describe('storefront routes in the route config', () => {
   test.each(STOREFRONT_PATHS)('%s is registered and public (shoppers have no account)', path => {
     expect(isRouteConfigured(path)).toBe(true);

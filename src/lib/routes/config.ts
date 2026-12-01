@@ -23,6 +23,8 @@ export const ALL_ROUTES: RouteConfig[] = [
   { path: '/logos/[...path]', isPublic: true },
   { path: '/screenshots/[...path]', isPublic: true },
   { path: '/marketing/[...path]', isPublic: true },
+  // Sample photos for Shopify app reviewers (an AI-generated shirt photo and person photo), linked from the review notes
+  { path: '/review/[...path]', isPublic: true },
 
   // Public webhooks and auth
   { path: '/api/webhooks/stripe', isPublic: true },
