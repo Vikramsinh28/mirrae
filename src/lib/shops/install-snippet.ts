@@ -3,6 +3,8 @@
  * src/widget/config.ts (data-* options), leaving out anything that is just the default.
  */
 
+import { DEFAULT_OFFSET_PX, DEFAULT_POSITION, MAX_OFFSET_PX, parsePosition, type ButtonPosition } from '@/widget/floating-position';
+
 export type SnippetLanguage = 'auto' | 'en' | 'hi' | 'ar';
 
 export interface SnippetOptions {
@@ -13,6 +15,10 @@ export interface SnippetOptions {
   label?: string;
   views?: 'single' | 'multi';
   target?: string;
+  /** Corner of the floating button; only written when it is not the default. */
+  position?: ButtonPosition;
+  /** Pixels the floating button is lifted from the bottom; only written when it is not the default. */
+  offset?: number;
   productImage?: string;
 }
 
@@ -24,7 +30,18 @@ const MAX_LABEL_LENGTH = 40;
 const escapeAttribute = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export function buildInstallSnippet({ appUrl, publicKey, lang, color, label, views, target, productImage }: SnippetOptions): string {
+export function buildInstallSnippet({
+  appUrl,
+  publicKey,
+  lang,
+  color,
+  label,
+  views,
+  target,
+  position,
+  offset,
+  productImage,
+}: SnippetOptions): string {
   const options: [string, string][] = [['data-shop-key', publicKey]];
 
   if (lang && LANGUAGES.includes(lang)) options.push(['data-lang', lang]);
@@ -32,6 +49,11 @@ export function buildInstallSnippet({ appUrl, publicKey, lang, color, label, vie
   if (label?.trim()) options.push(['data-label', label.trim().slice(0, MAX_LABEL_LENGTH)]);
   if (views === 'single') options.push(['data-views', 'single']);
   if (target?.trim()) options.push(['data-target', target.trim()]);
+  // Checked at run time too: a value that is not a known corner would only produce a snippet that silently does nothing.
+  if (position && parsePosition(position) !== DEFAULT_POSITION) options.push(['data-position', parsePosition(position)]);
+  if (offset !== undefined && Number.isInteger(offset) && offset >= 0 && offset <= MAX_OFFSET_PX && offset !== DEFAULT_OFFSET_PX) {
+    options.push(['data-offset', String(offset)]);
+  }
   if (productImage?.trim()) options.push(['data-product-image', productImage.trim()]);
 
   const attributes = options.map(([name, value]) => `${name}="${escapeAttribute(value)}"`);

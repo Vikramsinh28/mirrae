@@ -1,6 +1,7 @@
 import { createApi, WidgetApiError, type Api, type DoneStatus } from './api';
 import { findCartButton, type CartButtonLike } from './cart';
 import type { WidgetConfig } from './config';
+import { floatingStyle } from './floating-position';
 import { HOST_TAG } from './host';
 import { directionOf, errorText, STRINGS, type Strings } from './i18n';
 import { findProductImage } from './product-image';
@@ -34,14 +35,6 @@ const INITIAL_STATE: State = {
   result: null,
   view: 'front',
   saveByHand: false,
-};
-
-// Set one property at a time: replacing the whole style attribute would wipe the host's --mirrae-color.
-const FLOATING_STYLE: Record<string, string> = {
-  position: 'fixed',
-  bottom: '20px',
-  'inset-inline-end': '20px',
-  'z-index': '2147483000',
 };
 
 type Child = Node | string | null | false | undefined;
@@ -357,7 +350,8 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
   if (target) {
     target.append(buttonHost);
   } else {
-    Object.entries(FLOATING_STYLE).forEach(([property, value]) => buttonHost.style.setProperty(property, value));
+    // Set one property at a time: replacing the whole style attribute would wipe the host's --mirrae-color.
+    Object.entries(floatingStyle(config.position, config.offset)).forEach(([property, value]) => buttonHost.style.setProperty(property, value));
     document.body.append(buttonHost);
   }
 

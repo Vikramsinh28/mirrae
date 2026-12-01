@@ -48,6 +48,15 @@ describe('readConfig', () => {
     expect(read({ views: 'ten' }).views).toBe('multi');
   });
 
+  test('puts the floating button at the bottom end, 20px up, unless told otherwise', () => {
+    expect(read()).toMatchObject({ position: 'bottom-end', offset: 20 });
+  });
+
+  test('reads the corner and the lift, and ignores values it does not know', () => {
+    expect(read({ position: 'bottom-start', offset: '96' })).toMatchObject({ position: 'bottom-start', offset: 96 });
+    expect(read({ position: 'top-end', offset: '9999' })).toMatchObject({ position: 'bottom-end', offset: 20 });
+  });
+
   test('resolves a relative product image against the page and keeps an absolute one', () => {
     expect(read({ productImage: '/cdn/shirt.jpg' }).productImage).toBe('https://shop.example.com/cdn/shirt.jpg');
     expect(read({ productImage: 'https://cdn.shopify.com/a.png' }).productImage).toBe('https://cdn.shopify.com/a.png');
