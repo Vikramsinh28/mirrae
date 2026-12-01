@@ -77,3 +77,15 @@ If the reviewer cannot supply a person photo, point them to a stock full-body ph
 | Phone number decision | Open |
 | Icon and screenshots | Done in `app-store/` (retaken 2026-12-01); you look at them and approve |
 | Listing copy approved by you | This file |
+
+## 5. Submission state and lessons (2026-12-01)
+
+**State in the Partner Dashboard (not submitted):** App Store registration done; pricing method switched to **Manual pricing (legacy)** because Shopify App Pricing does not support one-time purchases and the credit packs are one-time Billing API charges; one public plan `free` ("Free to install", additional charges described); app icon uploaded in the Dev Dashboard; listing draft saved with name, introduction, details, 5 features, subtitle, category 3D/AR/VR (tag "Virtual try-on"), English, Online Store required, support and contact emails, privacy URL, testing instructions and 3 screenshots; capabilities "embedded, online store" selected; emergency contact added by the owner. **Left:** the screencast URL (required: 3 to 8 minutes, YouTube unlisted), the "My app won't use customer data" declaration and the theme-extension onboarding confirmation (both are the owner's to tick), the AI self review, the automated checks (2 of 5 passed when last looked; compliance webhooks, HMAC and TLS were still pending on Shopify's side, and the server answers 401 to an unsigned webhook and has a valid certificate until 2027-02-20) and the Submit click.
+
+**Lessons from the App Store requirements page (checked against this app):**
+- Images and listing text must not show **pricing** (4.2.2, 4.2.3: pricing only in the Pricing details section) or **statistics and data** (4.3.3): the admin screenshots with pack prices and the usage report were removed, and the pricing sentence was taken out of the details text. Keep any new screenshot free of prices, counts and percentages.
+- Images must show the real app UI without desktop or browser frames (4.4.4) and each image must be different (4.4.5).
+- Online Store apps must be checked for the embed showing **without errors in the Theme Editor** (5.1.2): not yet verified here (only the live storefront was).
+- Shopper data collected through the storefront has to be reachable by the merchant (5.1.5): photos are deleted on purpose and events are anonymous; say so if a reviewer asks.
+- Open questions the page does not answer: whether one-time credit packs count under the plan-change rule (1.2.3), and whether manual (legacy) pricing is accepted without comment.
+
