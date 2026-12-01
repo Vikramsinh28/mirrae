@@ -36,6 +36,17 @@ describe('buildInstallSnippet', () => {
     );
   });
 
+  test('adds the corner and the lift only when they differ from the defaults', () => {
+    expect(buildInstallSnippet({ ...base, position: 'bottom-start', offset: 96 })).toBe(
+      [
+        '<script async src="https://app.mirrae.test/widget.js"',
+        '  data-shop-key="pk_live_abc"',
+        '  data-position="bottom-start"',
+        '  data-offset="96"></script>',
+      ].join('\n')
+    );
+  });
+
   test.each([
     ['automatic language', { lang: 'auto' as const }],
     ['the default 3 views', { views: 'multi' as const }],
@@ -44,6 +55,11 @@ describe('buildInstallSnippet', () => {
     ['an empty placement', { target: '' }],
     ['a colour that is not a hex code', { color: 'red' }],
     ['an unknown language', { lang: 'xx' as never }],
+    ['the default corner', { position: 'bottom-end' as const }],
+    ['a corner the widget does not know', { position: 'top-end' as never }],
+    ['the default lift', { offset: 20 }],
+    ['a lift that is not a whole number of pixels in range', { offset: 999 }],
+    ['a lift that is not a number', { offset: Number.NaN }],
   ])('leaves out %s', (_name, options) => {
     expect(buildInstallSnippet({ ...base, ...options })).toBe(buildInstallSnippet(base));
   });

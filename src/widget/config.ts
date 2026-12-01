@@ -1,3 +1,4 @@
+import { parseOffset, parsePosition, type ButtonPosition } from './floating-position';
 import { resolveLocale, type Locale } from './i18n';
 
 /** Reads the merchant's settings from the script tag's data-* attributes, trusting none of them. */
@@ -17,6 +18,10 @@ export interface WidgetConfig {
   label?: string;
   /** CSS selector of the element the button is placed in; floating button when absent. */
   target?: string;
+  /** Corner of the floating button (ignored when it is placed inside a target). */
+  position: ButtonPosition;
+  /** How far the floating button is lifted from the bottom edge, in pixels. */
+  offset: number;
   productImage?: string;
   /** CSS selector of the store's own add-to-cart button; common ones (Shopify) are detected when absent. */
   cartButton?: string;
@@ -90,6 +95,8 @@ export function readConfig(script: ScriptLike, { pageUrl, pageLang }: PageInfo):
     color: color && HEX_COLOR.test(color) ? color : DEFAULT_COLOR,
     label,
     target: clean(dataset.target),
+    position: parsePosition(clean(dataset.position)),
+    offset: parseOffset(dataset.offset),
     productImage: resolveUrl(dataset.productImage, pageUrl),
     cartButton: clean(dataset.cartButton),
     locale: resolveLocale(dataset.lang, pageLang),

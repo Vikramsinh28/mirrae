@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { DEFAULT_OFFSET_PX, DEFAULT_POSITION, MAX_OFFSET_PX } from '@/widget/floating-position';
+
 /**
  * The Shopify CLI files cannot run in these tests, but their mistakes are easy to catch: the toml must subscribe to
  * exactly the topics the webhook route handles, and the theme block must be valid and only read settings it declares.
@@ -43,7 +45,7 @@ describe('shopify.app.toml', () => {
 describe('theme app extension mirrae-tryon', () => {
   const liquid = read('extensions/mirrae-tryon/blocks/mirrae-tryon.liquid');
   const schemaText = /\{% schema %\}([\s\S]*?)\{% endschema %\}/.exec(liquid)?.[1] ?? '';
-  const schema = JSON.parse(schemaText) as { name: string; target: string; settings: { id?: string; type: string }[] };
+  const schema = JSON.parse(schemaText) as { name: string; target: string; settings: { id?: string; type: string; default?: unknown; max?: number }[] };
   const declared = schema.settings.flatMap(setting => (setting.id ? [setting.id] : []));
 
   test('is an app embed placed at the end of the page body', () => {
@@ -58,10 +60,18 @@ describe('theme app extension mirrae-tryon', () => {
 
   test('passes the widget the same options its script tag reads', () => {
     const config = read('src/widget/config.ts');
-    for (const attribute of ['data-shop-key', 'data-views', 'data-color', 'data-label', 'data-target']) {
+    for (const attribute of ['data-shop-key', 'data-views', 'data-color', 'data-label', 'data-target', 'data-position', 'data-offset']) {
       expect(liquid).toContain(attribute);
       expect(config).toContain(attribute.replace('data-', '').replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()).replace(/^/, 'dataset.'));
     }
+  });
+
+  test('the corner and lift settings start at what the widget uses when nothing is set, and cannot exceed what it accepts', () => {
+    const setting = (id: string) => schema.settings.find(candidate => candidate.id === id);
+
+    expect(setting('corner')?.default).toBe(DEFAULT_POSITION);
+    expect(setting('bottom_offset')?.default).toBe(DEFAULT_OFFSET_PX);
+    expect(setting('bottom_offset')?.max).toBe(MAX_OFFSET_PX);
   });
 
   test('reads the values the app stores (same namespace and keys as the storefront config)', () => {
