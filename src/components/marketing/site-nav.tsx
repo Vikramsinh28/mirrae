@@ -88,6 +88,13 @@ export function SiteNav() {
               </li>
             ))}
           </ul>
+          <Link
+            href={siteConfig.baseLinks.home}
+            onClick={closeMenu}
+            className="flex min-h-12 items-center text-base font-medium text-site-ink"
+          >
+            Dashboard
+          </Link>
           <div className="mt-4">{accountSlot}</div>
         </div>
       )}

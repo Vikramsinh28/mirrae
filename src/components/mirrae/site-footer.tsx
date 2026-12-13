@@ -13,7 +13,6 @@ const LINK_CLASS =
 
 const PRODUCT_LINKS = [
   { label: 'How it works', href: '/#how' },
-  { label: 'Features', href: '/#features' },
   { label: 'Pricing', href: '/#pricing' },
 ] as const;
 

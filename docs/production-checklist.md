@@ -37,7 +37,7 @@ Mirrae is a **long-running Node process** (`npm run build`, then `npm start`), n
 | Google credentials | **an attached service account or workload identity**: the org policy blocks service-account keys, so `GOOGLE_SERVICE_ACCOUNT_JSON` may not be possible |
 | `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` | the client ID and the **rotated** secret |
 | `SHOPIFY_BILLING_LIVE` | **`false` until you are ready to bill real money.** With `NODE_ENV=production` and this unset, every credit pack is a real charge |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | only if merchants outside Shopify sign in with Google (create an OAuth client; the sign-in modal fails without it) |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | build-time (`_GOOGLE_CLIENT_ID` in `infra/cloudbuild.yaml`, which refuses to build without it). Create a Google OAuth web client. Without it the Google button is off and merchants can only use email sign-in |
 | Stripe variables | only if web (non-Shopify) merchants buy credits |
 | `EMAIL_DRIVER` and the sender variables | only when email is set up (SES needs a verified sender domain; not set up) |
 

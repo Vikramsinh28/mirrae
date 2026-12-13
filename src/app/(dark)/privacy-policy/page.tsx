@@ -5,11 +5,11 @@ import { LegalDocument } from '@/components/legal/LegalDocument';
 import { privacyPolicyMarkdown } from '@/data/legal/privacy-policy';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy - Mirrae',
+  title: 'Privacy Policy',
   description:
     'How Mirrae handles shopper photos and merchant data: what we collect, who sees it, and how long we keep it.',
   openGraph: {
-    title: 'Privacy Policy - Mirrae',
+    title: 'Privacy Policy | Mirrae',
     description:
       'How Mirrae handles shopper photos and merchant data: what we collect, who sees it, and how long we keep it.',
     type: 'article',

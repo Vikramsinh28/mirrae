@@ -1,4 +1,4 @@
-import { getStripeWebhookSecret, stripe } from '@/services/external/stripe/stripe';
+import { getStripeWebhookSecret, isStripeConfigured, stripe } from '@/services/external/stripe/stripe';
 import {
   handleEventCheckoutSessionCompleted,
   handleEventInvoicePaymentFailed,
@@ -6,15 +6,21 @@ import {
   handleEventSubscriptionCreated,
   handleEventSubscriptionDeleted,
 } from '@/services/external/stripe/webhook-event-handlers';
-import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
-  const sig = (await headers()).get('stripe-signature') || '';
+  const sig = request.headers.get('stripe-signature') || '';
+  // A request without a signature is never a real Stripe call, whatever the configuration
+  if (!sig) return new NextResponse('Missing signature', { status: 400 });
+
   const webhookSecret = getStripeWebhookSecret();
+  if (!isStripeConfigured || !webhookSecret) {
+    console.error('Stripe webhook called but Stripe is not configured (STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET).');
+    return new NextResponse('Stripe is not configured', { status: 503 });
+  }
 
   let event;
 

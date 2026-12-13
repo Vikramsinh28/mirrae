@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/atom/Button';
 import { useGoogleSignIn } from '@/hooks/useGoogleSignIn';
+import { isGoogleSignInConfigured } from '@/lib/auth/google-config';
 import { useSignInModalContext } from '@/providers/SignInModalProvider';
 import { useAuthStore } from '@/store/auth';
 import { TokenResponse, useGoogleLogin } from '@react-oauth/google';
@@ -11,7 +12,22 @@ interface GoogleSignInButtonProps {
   className?: string;
 }
 
+/**
+ * Without a Google client id the login hook throws while the dialog renders, which blanks the whole page. So the
+ * hook lives in a component that is only mounted when an id exists; otherwise the dialog still works with email.
+ */
 export function GoogleSignInButton({ className }: GoogleSignInButtonProps) {
+  if (!isGoogleSignInConfigured()) {
+    return (
+      <p className="text-center text-sm text-gray-400" role="status">
+        Google sign-in is not available right now. Please use your email below.
+      </p>
+    );
+  }
+  return <ConfiguredGoogleSignInButton className={className} />;
+}
+
+function ConfiguredGoogleSignInButton({ className }: GoogleSignInButtonProps) {
   const googleSignInMutation = useGoogleSignIn();
   const { setAuth } = useAuthStore();
   const { closeModal } = useSignInModalContext();

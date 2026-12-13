@@ -1,4 +1,5 @@
 import { clientIp, requestOrigin, storefrontFailure, storefrontJson, STOREFRONT_TOKEN_HEADER } from '@/lib/storefront/http';
+import { verifyStorefrontToken } from '@/lib/storefront/token';
 import { StorefrontService } from '@/services/internal/storefront';
 import { TryOnService } from '@/services/internal/tryon';
 import { storefrontTryOnSchema } from '@/validations/storefront';
@@ -11,6 +12,8 @@ export async function POST(request: NextRequest) {
   try {
     const token = request.headers.get(STOREFRONT_TOKEN_HEADER);
     if (!token) return storefrontFailure(request, { reason: 'MISSING_TOKEN' });
+    // Check the signature before reading the body, so an unauthenticated caller learns nothing about the body rules.
+    if (!verifyStorefrontToken(token)) return storefrontFailure(request, { reason: 'INVALID_TOKEN' });
 
     const parsed = storefrontTryOnSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {

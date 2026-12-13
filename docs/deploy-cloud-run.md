@@ -84,8 +84,10 @@ done
 
 ```bash
 gcloud builds submit --config infra/cloudbuild.yaml \
-  --substitutions _REGION=$REGION,_REPO=mirrae,_APP_URL=https://mirrae.org .
+  --substitutions _REGION=$REGION,_REPO=mirrae,_APP_URL=https://mirrae.org,_GOOGLE_CLIENT_ID=<Google OAuth web client id>,_STRIPE_PUBLISHABLE_KEY=<pk_live_..., or leave out> .
 ```
+
+`NEXT_PUBLIC_*` values are written into the browser bundle at build time, so they must be given here; setting them on the Cloud Run service later has no effect on the browser. `_GOOGLE_CLIENT_ID` is required (the build stops without it): the 2026-12-13 live audit found the sign-in dialog crashing the whole site because an image had been built with an empty id. `_FILE_STORAGE_DRIVER` defaults to `s3`.
 
 A new project needs one grant first: the default Compute Engine service account (`<project number>-compute@developer.gserviceaccount.com`) must have `roles/cloudbuild.builds.builder`, otherwise the source upload is refused with a 403 (done on 2026-11-22). The build log streams to your terminal; the upload follows `.gcloudignore` (about 10 MB).
 

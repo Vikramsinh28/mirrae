@@ -25,7 +25,6 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'How it works', href: '/#how', sectionId: 'how' },
-  { label: 'Features', href: '/#features', sectionId: 'features' },
   { label: 'Privacy', href: '/#privacy', sectionId: 'privacy' },
   { label: 'Pricing', href: '/#pricing', sectionId: 'pricing' },
   { label: 'Blog', href: '/blog', sectionId: '' },
@@ -149,7 +148,7 @@ export const FAQS: readonly FaqItem[] = [
   {
     question: 'Does it work with Shopify?',
     answer:
-      'A one-click Shopify app is next on our roadmap. Today you can run real try-ons in the demo, and you can join the waitlist so we tell you the moment the app is ready.',
+      'Yes. Mirrae is a Shopify app: add it, switch on the Mirrae app embed in your theme and save, and the Try it on button appears on your product pages. Stores on other platforms paste one script line instead.',
   },
   {
     question: 'What does a shopper need to provide?',

@@ -34,6 +34,7 @@ export function generateMetadata(): Metadata {
       title: siteConfig.name,
       description: siteConfig.description,
       siteName: siteConfig.name,
+      images: [siteConfig.ogImage],
     },
     icons: {
       icon: [

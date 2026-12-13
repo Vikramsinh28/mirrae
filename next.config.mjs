@@ -40,6 +40,18 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Security headers for every page and API answer except /shopify, which must be framable by Shopify (rule below).
+        // A frame-ancestors rule for /shopify and one here would both apply and the stricter one would win.
+        source: '/:path((?!shopify$).*)',
+        headers: [
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        ],
+      },
+      {
         // The embedded Shopify admin page runs in an iframe inside the Shopify admin: allow Shopify, and only Shopify, to frame it
         source: '/shopify',
         headers: [

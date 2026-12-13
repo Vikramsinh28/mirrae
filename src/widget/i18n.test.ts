@@ -70,4 +70,9 @@ describe('errorText', () => {
   test('has a message for a lost connection', () => {
     expect(errorText(strings, { code: 'NETWORK' })).toBe(strings.errors.NETWORK);
   });
+
+  test('has its own message for pressing the button before choosing a photo', () => {
+    expect(strings.errors.NO_PHOTO).toBeTruthy();
+    expect(strings.errors.NO_PHOTO).not.toBe(strings.errors.CONSENT_REQUIRED);
+  });
 });

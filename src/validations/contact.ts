@@ -14,7 +14,7 @@ const contactPurposeEnum = z.enum([
 const contactStatusEnum = z.enum(['NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']);
 
 export const contactFormSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(100, 'Name must be 100 characters or less'),
+  name: z.string().trim().min(1, 'Name is required').max(100, 'Name must be 100 characters or less'),
   email: z
     .string()
     .email('Please enter a valid email address')
@@ -22,6 +22,7 @@ export const contactFormSchema = z.object({
   purpose: contactPurposeEnum,
   message: z
     .string()
+    .trim()
     .min(10, 'Message must be at least 10 characters')
     .max(2000, 'Message must be 2000 characters or less'),
 });

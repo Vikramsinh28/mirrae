@@ -5,11 +5,11 @@ import { LegalDocument } from '@/components/legal/LegalDocument';
 import { termsOfServiceMarkdown } from '@/data/legal/terms-of-service';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service - Mirrae',
+  title: 'Terms of Service',
   description:
     'The terms for stores that install or use Mirrae virtual try-on: credits, billing, responsibilities and limits.',
   openGraph: {
-    title: 'Terms of Service - Mirrae',
+    title: 'Terms of Service | Mirrae',
     description:
       'The terms for stores that install or use Mirrae virtual try-on: credits, billing, responsibilities and limits.',
     type: 'article',
