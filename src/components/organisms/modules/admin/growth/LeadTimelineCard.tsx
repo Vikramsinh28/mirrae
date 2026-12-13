@@ -26,6 +26,8 @@ function describe(event: LeadEvent): string {
       return `Contact added: ${String(data.email)}`;
     case 'DO_NOT_CONTACT':
       return `Do not contact: ${String(data.reason ?? '')}`;
+    case 'RESEARCHED':
+      return `Researched (${String(data.status)}${data.score === null || data.score === undefined ? '' : `, score ${String(data.score)}`}${data.contactsFound ? `, ${String(data.contactsFound)} new address(es)` : ''})`;
     case 'NOTE':
       return String(data.text ?? '');
   }

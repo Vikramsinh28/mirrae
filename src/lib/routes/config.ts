@@ -98,6 +98,7 @@ export const ALL_ROUTES: RouteConfig[] = [
   { path: '/api/admin/growth/leads/[id]/contacts', isPublic: false, accessTo: { POST: [ADMIN] } },
   { path: '/api/admin/growth/leads/[id]/do-not-contact', isPublic: false, accessTo: { POST: [ADMIN] } },
   { path: '/api/admin/growth/suppressions', isPublic: false, accessTo: { GET: [ADMIN], POST: [ADMIN] } },
+  { path: '/api/admin/growth/research', isPublic: false, accessTo: { GET: [ADMIN], POST: [ADMIN] } },
 
   // API routes - packages
   {

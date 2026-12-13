@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useGrowthLeads } from '@/hooks/useGrowth';
+import { useGrowthLeads, useResearchQueue, useStartResearch } from '@/hooks/useGrowth';
 import { LEAD_STAGE_LABELS, LEAD_STAGES, type LeadStage } from '@/lib/growth/stages';
 import type { GrowthLeadRow } from '@/services/api/growth';
 
@@ -44,12 +44,32 @@ function LeadRow({ lead }: { lead: GrowthLeadRow }) {
         <div className="text-text-muted text-[11px]">{lead.domain}</div>
       </TableCell>
       <TableCell><LeadStageBadge stage={lead.stage} /></TableCell>
+      <TableCell className="text-right">{lead.score ?? '–'}</TableCell>
       <TableCell className="text-text-muted">{lead.country ?? '–'}</TableCell>
       <TableCell className="text-text-muted hidden md:table-cell">{lead.category ?? '–'}</TableCell>
       <TableCell className="text-right">{lead.contactCount}</TableCell>
       <TableCell className="text-text-muted hidden lg:table-cell">{lead.source}</TableCell>
       <TableCell className="text-text-muted hidden sm:table-cell">{new Date(lead.updatedAt).toLocaleDateString()}</TableCell>
     </TableRow>
+  );
+}
+
+const RESEARCH_BATCH = 20;
+
+function ResearchBar() {
+  const queue = useResearchQueue();
+  const start = useStartResearch();
+  const busy = !!queue.data && (queue.data.queued > 0 || queue.data.current !== null);
+  const waiting = (queue.data?.queued ?? 0) + (queue.data?.current ? 1 : 0);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <Button type="button" size="sm" variant="outline" disabled={busy || start.isPending} onClick={() => start.mutate({ next: RESEARCH_BATCH })}>
+        Research next {RESEARCH_BATCH} new leads
+      </Button>
+      {busy && <span className="text-text-muted">Researching… {waiting} left (about half a minute each)</span>}
+      {!busy && start.data && <span className="text-text-muted">{start.data.accepted === 0 ? 'Nothing new to research.' : 'Done.'}</span>}
+    </div>
   );
 }
 
@@ -90,6 +110,8 @@ export function GrowthLeadsPage() {
           </Link>
         </div>
 
+        <ResearchBar />
+
         <StageTabs counts={data?.stageCounts ?? {}} value={stage} onChange={onFilter(setStage)} />
 
         {isLoading && <Skeleton className="h-48 rounded-lg" />}
@@ -105,6 +127,7 @@ export function GrowthLeadsPage() {
                   <TableRow>
                     <TableHead>Store</TableHead>
                     <TableHead>Stage</TableHead>
+                    <TableHead className="text-right">Score</TableHead>
                     <TableHead>Country</TableHead>
                     <TableHead className="hidden md:table-cell">Category</TableHead>
                     <TableHead className="text-right">Contacts</TableHead>

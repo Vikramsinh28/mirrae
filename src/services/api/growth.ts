@@ -14,6 +14,7 @@ export interface GrowthLeadRow {
   platform: LeadPlatform;
   stage: LeadStage;
   source: string;
+  score: number | null;
   updatedAt: string;
   contactCount: number;
 }
@@ -56,7 +57,7 @@ export interface LeadImportResult {
   warnings: LeadImportIssue[];
 }
 
-export type LeadEventType = 'CREATED' | 'STAGE_CHANGED' | 'DETAILS_CHANGED' | 'NOTE' | 'CONTACT_ADDED' | 'DO_NOT_CONTACT';
+export type LeadEventType = 'CREATED' | 'STAGE_CHANGED' | 'DETAILS_CHANGED' | 'NOTE' | 'CONTACT_ADDED' | 'DO_NOT_CONTACT' | 'RESEARCHED';
 
 export interface LeadEvent {
   id: string;
@@ -74,6 +75,25 @@ export interface LeadContact {
   createdAt: string;
 }
 
+export interface LeadResearch {
+  id: string;
+  status: 'OK' | 'BLOCKED' | 'FAILED';
+  facts: {
+    title?: string | null;
+    isShopify?: boolean | null;
+    catalogue?: { productCount: number; withImages: number; clothingShare: number; categories: string[] } | null;
+    emailsFound?: string[];
+    company?: { number: string; name: string; status: string; type: string } | null;
+    companyLookup?: string;
+    stopReason?: string | null;
+  };
+  summary: string | null;
+  score: number | null;
+  breakdown: { reason: string; points: number }[];
+  sourceUrls: string[];
+  createdAt: string;
+}
+
 export interface GrowthLead {
   id: string;
   domain: string;
@@ -86,8 +106,12 @@ export interface GrowthLead {
   stage: LeadStage;
   stageChangedAt: string;
   createdAt: string;
+  score: number | null;
+  companyStatus: string | null;
+  researchedAt: string | null;
   contacts: LeadContact[];
   events: LeadEvent[];
+  research: LeadResearch[];
 }
 
 export interface LeadUpdateInput {
@@ -112,7 +136,17 @@ const unwrap = <T>(response: { data?: { data?: T } }): T => {
   return response.data.data;
 };
 
+export interface ResearchQueueStatus {
+  queued: number;
+  current: string | null;
+}
+
 export const growthApi = {
+  researchStatus: async (): Promise<ResearchQueueStatus> => unwrap<ResearchQueueStatus>(await axios.get('/admin/growth/research')),
+
+  startResearch: async (input: { leadIds: string[] } | { next: number }): Promise<{ accepted: number; skipped: number }> =>
+    unwrap<{ accepted: number; skipped: number }>(await axios.post('/admin/growth/research', input)),
+
   leads: async (query: GrowthLeadsQuery): Promise<GrowthLeadsPage> => unwrap<GrowthLeadsPage>(await axios.get('/admin/growth/leads', { params: query })),
 
   importLeads: async (source: string, leads: LeadImportInput[]): Promise<LeadImportResult> =>

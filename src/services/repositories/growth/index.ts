@@ -54,6 +54,7 @@ export async function listLeads(query: GrowthLeadsQuery) {
         platform: true,
         stage: true,
         source: true,
+        score: true,
         updatedAt: true,
         _count: { select: { contacts: true } },
       },
@@ -78,6 +79,7 @@ export const findLead = (id: string) =>
         take: TIMELINE_SIZE,
         select: { id: true, type: true, data: true, createdAt: true, admin: { select: { email: true } } },
       },
+      research: { orderBy: { createdAt: 'desc' }, take: 1 },
     },
   });
 
@@ -213,4 +215,82 @@ export async function listSuppressions(query: SuppressionsQuery) {
     prisma.suppression.findMany({ where, orderBy: { createdAt: 'desc' }, take: query.limit, skip: query.offset }),
   ]);
   return { total, entries };
+}
+
+// ---- G1: research ----
+
+export const RESEARCH_COOLDOWN_DAYS = 7;
+
+export const findLeadForResearch = (id: string) =>
+  prisma.lead.findUnique({
+    where: { id },
+    select: { id: true, domain: true, name: true, country: true, companyNumber: true, platform: true, stage: true, researchedAt: true, contacts: { select: { email: true } } },
+  });
+
+/** Leads that may be researched now (exist, not do-not-contact, not researched within the cooldown), in the order given. */
+export async function researchableLeadIds(ids: string[], now: Date): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const since = new Date(now.getTime() - RESEARCH_COOLDOWN_DAYS * 86_400_000);
+  const rows = await prisma.lead.findMany({
+    where: { id: { in: ids }, stage: { not: 'DO_NOT_CONTACT' }, OR: [{ researchedAt: null }, { researchedAt: { lt: since } }] },
+    select: { id: true },
+  });
+  const ok = new Set(rows.map(row => row.id));
+  return ids.filter(id => ok.has(id));
+}
+
+/** The oldest NEW leads never researched. */
+export const nextLeadsToResearch = async (limit: number) =>
+  (await prisma.lead.findMany({ where: { stage: 'NEW', researchedAt: null }, orderBy: { createdAt: 'asc' }, take: limit, select: { id: true } })).map(row => row.id);
+
+export interface ResearchRecord {
+  status: 'OK' | 'BLOCKED' | 'FAILED';
+  facts: object; // plain data from the research (no class instances, no undefined inside arrays)
+  summary: string | null;
+  score: number | null;
+  breakdown: object[];
+  sourceUrls: string[];
+  companyStatus: string | null;
+  detectedShopify: boolean;
+  contacts: { email: string; kind: LeadContactKind; sourceUrl: string }[];
+}
+
+/**
+ * Stores one research run and applies it to the lead in one transaction: score, company status, time, new contacts,
+ * Shopify when detected, and NEW -> RESEARCHED after a good run. A lead stopped meanwhile keeps its stage.
+ */
+export function saveResearch(adminId: number | null, lead: { id: string; stage: LeadStage; platform: LeadPlatform }, record: ResearchRecord) {
+  return prisma.$transaction(async tx => {
+    const now = new Date();
+    await tx.leadResearch.create({
+      data: {
+        leadId: lead.id,
+        adminId,
+        status: record.status,
+        facts: record.facts as Prisma.InputJsonValue,
+        summary: record.summary,
+        score: record.score,
+        breakdown: record.breakdown as Prisma.InputJsonValue,
+        sourceUrls: record.sourceUrls,
+      },
+    });
+    const promote = record.status === 'OK' && lead.stage === 'NEW';
+    await tx.lead.update({
+      where: { id: lead.id },
+      data: {
+        researchedAt: now,
+        ...(record.score !== null ? { score: record.score } : {}),
+        ...(record.companyStatus ? { companyStatus: record.companyStatus } : {}),
+        ...(record.detectedShopify && lead.platform === 'UNKNOWN' ? { platform: 'SHOPIFY' } : {}),
+      },
+    });
+    const promoted = promote
+      ? (await tx.lead.updateMany({ where: { id: lead.id, stage: 'NEW' }, data: { stage: 'RESEARCHED', stageChangedAt: now } })).count === 1
+      : false;
+    if (record.contacts.length > 0) {
+      await tx.leadContact.createMany({ data: record.contacts.map(contact => ({ leadId: lead.id, ...contact })), skipDuplicates: true });
+    }
+    await tx.leadEvent.create({ data: { leadId: lead.id, adminId, type: 'RESEARCHED', data: { status: record.status, score: record.score, contactsFound: record.contacts.length } } });
+    if (promoted) await tx.leadEvent.create({ data: { leadId: lead.id, adminId, type: 'STAGE_CHANGED', data: { from: 'NEW', to: 'RESEARCHED' } } });
+  });
 }
