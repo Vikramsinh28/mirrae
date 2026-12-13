@@ -68,6 +68,7 @@ model User {
   tryOnJobs          TryOnJob[]
   shops              Shop[]
   adminAuditLogs     AdminAuditLog[]
+  leadEvents         LeadEvent[]
 }
 
 model Package {
@@ -425,4 +426,106 @@ model CampaignRecipient {
   @@index([campaignId])
   @@index([userId])
   @@index([status])
+}
+
+// ---- Growth (admin-only outreach pipeline; see docs/growth-platform-plan.md). No shopper data lives here. ----
+
+enum LeadStage {
+  NEW
+  RESEARCHED
+  QUALIFIED
+  DEMO_READY
+  CONTACTED
+  REPLIED
+  INTERESTED
+  INSTALLED
+  PAYING
+  LOST
+  DO_NOT_CONTACT
+}
+
+enum LeadPlatform {
+  SHOPIFY
+  OTHER
+  UNKNOWN
+}
+
+enum LeadContactKind {
+  BUSINESS // a role address such as info@ or hello@ (preferred)
+  PERSONAL // a named person's address
+}
+
+enum LeadEventType {
+  CREATED
+  STAGE_CHANGED
+  DETAILS_CHANGED
+  NOTE
+  CONTACT_ADDED
+  DO_NOT_CONTACT
+}
+
+enum SuppressionKind {
+  EMAIL
+  DOMAIN
+}
+
+// A store we may approach. domain is the normalised hostname without "www." and is the dedupe key.
+model Lead {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  domain         String       @unique
+  name           String?
+  platform       LeadPlatform @default(UNKNOWN)
+  country        String? // ISO 3166-1 alpha-2, upper case
+  category       String?
+  companyNumber  String?
+  source         String // where it came from, e.g. "manual" or "csv:uk-list.csv"
+  stage          LeadStage    @default(NEW)
+  stageChangedAt DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  contacts LeadContact[]
+  events   LeadEvent[]
+
+  @@index([stage, updatedAt])
+  @@index([country])
+}
+
+model LeadContact {
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId    String          @db.Uuid
+  email     String // lower case
+  kind      LeadContactKind
+  sourceUrl String? // the page the address was found on
+  createdAt DateTime        @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, email])
+  @@index([email])
+}
+
+// The lead's timeline: every change and note, with the admin who made it.
+model LeadEvent {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId    String        @db.Uuid
+  type      LeadEventType
+  adminId   Int?
+  data      Json
+  createdAt DateTime      @default(now())
+
+  lead  Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  admin User? @relation(fields: [adminId], references: [id])
+
+  @@index([leadId, createdAt])
+}
+
+// Do-not-contact list: checked on import now and right before every send later. An entry always wins.
+model Suppression {
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind      SuppressionKind
+  value     String          @unique // lower-case email or normalised domain
+  reason    String
+  addedById Int? // plain id: the entry must outlive the admin account
+  createdAt DateTime        @default(now())
 }

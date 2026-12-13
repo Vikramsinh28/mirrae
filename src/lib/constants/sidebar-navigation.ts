@@ -11,6 +11,7 @@ import {
   Send,
   Shirt,
   Store,
+  TrendingUp,
   Users,
   type LucideIcon
 } from 'lucide-react';
@@ -106,6 +107,12 @@ export const NAVIGATION_ITEMS: NavigationSection[] = [
         title: "All Shops",
         url: siteConfig.baseLinks.admin.shops,
         icon: Store,
+        roles: [ADMIN],
+      },
+      {
+        title: "Growth",
+        url: siteConfig.baseLinks.admin.growth,
+        icon: TrendingUp,
         roles: [ADMIN],
       },
       {
