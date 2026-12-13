@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { MAX_IMPORT_ROWS } from '@/lib/growth/csv';
 import { normalizeCountry } from '@/lib/growth/leads';
+import { MAX_BODY, MAX_DAILY_CAP, MAX_SUBJECT } from '@/lib/growth/outreach-rules';
 import { LEAD_STAGES } from '@/lib/growth/stages';
 
 /** Input rules for the admin growth pipeline (leads, notes, do-not-contact). */
@@ -92,3 +93,23 @@ export const researchRequestSchema = z.union([
   z.object({ leadIds: z.array(z.string().uuid()).min(1).max(MAX_RESEARCH_BATCH) }).strict(),
   z.object({ next: z.number().int().min(1).max(MAX_RESEARCH_BATCH) }).strict(),
 ]);
+
+const OUTREACH_STATUSES = ['DRAFT', 'APPROVED', 'SENDING', 'SENT', 'FAILED', 'SKIPPED', 'BOUNCED'] as const;
+const OUTBOX_VIEWS = { todo: ['DRAFT', 'APPROVED', 'SENDING', 'FAILED'], sent: ['SENT', 'BOUNCED'], skipped: ['SKIPPED'] } as const;
+export type OutboxView = keyof typeof OUTBOX_VIEWS;
+export type OutreachMessageStatus = (typeof OUTREACH_STATUSES)[number];
+
+export const outboxQuerySchema = z.object({ view: z.enum(['todo', 'sent', 'skipped']).default('todo') });
+export const outboxStatuses = (view: OutboxView): OutreachMessageStatus[] => [...OUTBOX_VIEWS[view]];
+
+export const outreachMessageActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('edit'), subject: z.string().trim().min(3).max(MAX_SUBJECT), body: z.string().trim().min(20).max(MAX_BODY) }).strict(),
+  z.object({ action: z.literal('approve') }).strict(),
+  z.object({ action: z.literal('skip') }).strict(),
+  z.object({ action: z.literal('retry') }).strict(),
+]);
+
+export const outreachSettingsSchema = z
+  .object({ paused: z.boolean().optional(), dailyCap: z.number().int().min(1).max(MAX_DAILY_CAP).optional() })
+  .strict()
+  .refine(value => value.paused !== undefined || value.dailyCap !== undefined, 'Nothing to change');

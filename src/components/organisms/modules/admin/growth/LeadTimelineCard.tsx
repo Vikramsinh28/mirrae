@@ -28,6 +28,16 @@ function describe(event: LeadEvent): string {
       return `Do not contact: ${String(data.reason ?? '')}`;
     case 'RESEARCHED':
       return `Researched (${String(data.status)}${data.score === null || data.score === undefined ? '' : `, score ${String(data.score)}`}${data.contactsFound ? `, ${String(data.contactsFound)} new address(es)` : ''})`;
+    case 'EMAIL_DRAFTED':
+      return 'Email written (draft)';
+    case 'EMAIL_APPROVED':
+      return 'Email approved for sending';
+    case 'EMAIL_SKIPPED':
+      return `Email not sent${data.error ? ` (${String(data.error)})` : ''}`;
+    case 'EMAIL_SENT':
+      return 'Email sent';
+    case 'EMAIL_FAILED':
+      return `Email ${data.status === 'BOUNCED' ? 'refused by their mail server' : 'failed'}${data.error ? `: ${String(data.error)}` : ''}`;
     case 'NOTE':
       return String(data.text ?? '');
   }

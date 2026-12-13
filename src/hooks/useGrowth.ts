@@ -1,13 +1,15 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApiMutation } from '@/hooks/useApiMutation';
-import { growthApi, type GrowthLeadsQuery, type LeadImportInput, type LeadUpdateInput } from '@/services/api/growth';
+import { growthApi, type GrowthLeadsQuery, type LeadImportInput, type LeadUpdateInput, type OutboxViewName, type OutreachAction, type OutreachSettings } from '@/services/api/growth';
 
 const LEADS_KEY = ['growthLeads'];
 const LEAD_KEY = ['growthLead'];
 const SUPPRESSIONS_KEY = ['growthSuppressions'];
 const RESEARCH_KEY = ['growthResearchQueue'];
 const RESEARCH_POLL_MS = 5_000;
+const OUTBOX_KEY = ['growthOutbox'];
+const LEAD_EMAILS_KEY = ['growthLeadEmails'];
 const ALL = [LEADS_KEY, LEAD_KEY, SUPPRESSIONS_KEY];
 
 export function useGrowthLeads(query: GrowthLeadsQuery) {
@@ -83,5 +85,37 @@ export function useStartResearch() {
     mutationFn: (input: { leadIds: string[] } | { next: number }) => growthApi.startResearch(input),
     invalidateQueries: [RESEARCH_KEY],
     showSuccessToast: false,
+  });
+}
+
+export function useOutbox(view: OutboxViewName) {
+  return useQuery({ queryKey: [...OUTBOX_KEY, view], queryFn: () => growthApi.outbox(view) });
+}
+
+export function useLeadEmails(leadId: string) {
+  return useQuery({ queryKey: [...LEAD_EMAILS_KEY, leadId], queryFn: () => growthApi.leadEmails(leadId) });
+}
+
+export function useDraftEmail(leadId: string) {
+  return useApiMutation({
+    mutationFn: (_: void) => growthApi.draftEmail(leadId),
+    invalidateQueries: [LEAD_EMAILS_KEY, LEAD_KEY, OUTBOX_KEY],
+    successMessage: 'Email written. Check it, then approve it.',
+  });
+}
+
+export function useEmailAction() {
+  return useApiMutation({
+    mutationFn: ({ id, input }: { id: string; input: OutreachAction }) => growthApi.actOnEmail(id, input),
+    invalidateQueries: [OUTBOX_KEY, LEAD_EMAILS_KEY, LEAD_KEY],
+    showSuccessToast: false,
+  });
+}
+
+export function useUpdateOutreachSettings() {
+  return useApiMutation({
+    mutationFn: (changes: Partial<Pick<OutreachSettings, 'paused' | 'dailyCap'>>) => growthApi.updateOutreachSettings(changes),
+    invalidateQueries: [OUTBOX_KEY],
+    successMessage: 'Sending settings saved',
   });
 }

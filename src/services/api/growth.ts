@@ -57,7 +57,7 @@ export interface LeadImportResult {
   warnings: LeadImportIssue[];
 }
 
-export type LeadEventType = 'CREATED' | 'STAGE_CHANGED' | 'DETAILS_CHANGED' | 'NOTE' | 'CONTACT_ADDED' | 'DO_NOT_CONTACT' | 'RESEARCHED';
+export type LeadEventType = 'CREATED' | 'STAGE_CHANGED' | 'DETAILS_CHANGED' | 'NOTE' | 'CONTACT_ADDED' | 'DO_NOT_CONTACT' | 'RESEARCHED' | 'EMAIL_DRAFTED' | 'EMAIL_APPROVED' | 'EMAIL_SKIPPED' | 'EMAIL_SENT' | 'EMAIL_FAILED';
 
 export interface LeadEvent {
   id: string;
@@ -136,12 +136,58 @@ const unwrap = <T>(response: { data?: { data?: T } }): T => {
   return response.data.data;
 };
 
+export type OutreachStatus = 'DRAFT' | 'APPROVED' | 'SENDING' | 'SENT' | 'FAILED' | 'SKIPPED' | 'BOUNCED';
+export type OutboxViewName = 'todo' | 'sent' | 'skipped';
+
+export interface OutreachMessage {
+  id: string;
+  step: number;
+  subject: string;
+  body: string;
+  status: OutreachStatus;
+  error: string | null;
+  approvedAt: string | null;
+  sentAt: string | null;
+  createdAt: string;
+  contact: { email: string } | null;
+  lead: { id: string; domain: string; name: string | null; stage: LeadStage; score: number | null; research: { summary: string | null }[] };
+}
+
+export interface OutreachSettings {
+  paused: boolean;
+  pauseNote: string | null;
+  dailyCap: number;
+}
+
+export interface Outbox {
+  messages: OutreachMessage[];
+  settings: OutreachSettings;
+  sentToday: number;
+  mailboxReady: boolean;
+  sendingHoursNow: boolean;
+  footer: string;
+}
+
+export type OutreachAction = { action: 'edit'; subject: string; body: string } | { action: 'approve' } | { action: 'skip' } | { action: 'retry' };
+
 export interface ResearchQueueStatus {
   queued: number;
   current: string | null;
 }
 
 export const growthApi = {
+  outbox: async (view: OutboxViewName): Promise<Outbox> => unwrap<Outbox>(await axios.get('/admin/growth/outbox', { params: { view } })),
+
+  leadEmails: async (leadId: string): Promise<{ messages: OutreachMessage[]; footer: string }> =>
+    unwrap<{ messages: OutreachMessage[]; footer: string }>(await axios.get(`/admin/growth/leads/${leadId}/email`)),
+
+  draftEmail: async (leadId: string) => unwrap<{ messageId: string }>(await axios.post(`/admin/growth/leads/${leadId}/email`)),
+
+  actOnEmail: async (id: string, input: OutreachAction) => unwrap(await axios.patch(`/admin/growth/outbox/${id}`, input)),
+
+  updateOutreachSettings: async (changes: Partial<Pick<OutreachSettings, 'paused' | 'dailyCap'>>): Promise<OutreachSettings> =>
+    unwrap<OutreachSettings>(await axios.patch('/admin/growth/outreach-settings', changes)),
+
   researchStatus: async (): Promise<ResearchQueueStatus> => unwrap<ResearchQueueStatus>(await axios.get('/admin/growth/research')),
 
   startResearch: async (input: { leadIds: string[] } | { next: number }): Promise<{ accepted: number; skipped: number }> =>
