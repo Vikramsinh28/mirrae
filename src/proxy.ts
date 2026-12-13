@@ -9,6 +9,13 @@ import {
   requiresRoleAccess,
 } from '@/lib/routes';
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  canonicalHostFor,
+  isApiPath,
+  isWidgetDemoBlocked,
+  NOT_FOUND_PAGE_PATH,
+  SIGN_IN_REDIRECT_PATH,
+} from '@/lib/routes/edge-rules';
 import { UserRole } from './lib/prisma/generated/enums';
 import { forbiddenResponse } from './lib/utils/response/response';
 
@@ -20,6 +27,16 @@ const proxy = async (request: NextRequest) => {
 
   const { pathname: path } = new URL(request.url);
   const { method } = request;
+
+  // www.<site> is a duplicate of <site>: send it to the bare address
+  const canonicalHost = canonicalHostFor(request.headers.get('host') ?? '', process.env.NEXT_PUBLIC_APP_URL);
+  if (canonicalHost) {
+    const target = new URL(request.url);
+    target.host = canonicalHost;
+    target.protocol = 'https:';
+    target.port = '';
+    return NextResponse.redirect(target, 308);
+  }
 
   let authUser: JWTPayload | null = null;
   let userRole: UserRole | null = null;
@@ -34,8 +51,15 @@ const proxy = async (request: NextRequest) => {
   }
 
   // Check if route is configured
-  const isConfigured = isRouteConfigured(path);
+  const isConfigured = isRouteConfigured(path) && !isWidgetDemoBlocked(path, {
+    NODE_ENV: process.env.NODE_ENV,
+    ENABLE_WIDGET_DEMO: process.env.ENABLE_WIDGET_DEMO,
+  });
   if (!isConfigured) {
+    // A browser asking for a page gets the branded 404 page; API callers keep the JSON answer
+    if (!isApiPath(path)) {
+      return NextResponse.rewrite(new URL(NOT_FOUND_PAGE_PATH, request.url), { status: 404 });
+    }
     const response = NextResponse.json(
       { error: 'Route not found', message: 'This route is not configured' },
       { status: 404 }
@@ -65,7 +89,7 @@ const proxy = async (request: NextRequest) => {
         return applyCorsHeaders(request, response);
       }
       // For page routes, redirect to login
-      const response = NextResponse.redirect(new URL('/', request.url));
+      const response = NextResponse.redirect(new URL(SIGN_IN_REDIRECT_PATH, request.url));
       response.cookies.delete(JWT_KEY || 'auth-token');
       return response;
     }
@@ -89,7 +113,7 @@ const proxy = async (request: NextRequest) => {
         return applyCorsHeaders(request, response);
       }
       // For page routes, redirect to login
-      const response = NextResponse.redirect(new URL('/', request.url));
+      const response = NextResponse.redirect(new URL(SIGN_IN_REDIRECT_PATH, request.url));
       response.cookies.delete(JWT_KEY || 'auth-token');
       return response;
     }

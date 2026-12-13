@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { useAppBridge, useShopifyAdmin } from '@/hooks/useShopifyAdmin';
+import { formatCredits } from '@/lib/credits/format';
 import { creditLevel } from '@/lib/credits/level';
 import { CREDIT_PACKS } from '@/lib/shopify/billing';
 import { themeEditorLink } from '@/lib/shopify/links';
@@ -39,7 +40,7 @@ function CreditsCard({ credits, creditedNow, onBuy, buying, error }: { credits: 
         <CardDescription>Each try-on uses 1 credit (front view) or 2 (front, side and back).</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
-        <p className="text-text text-2xl font-semibold">{credits.toFixed(1)}</p>
+        <p className="text-text text-2xl font-semibold">{formatCredits(credits)}</p>
         {creditedNow > 0 && <Notice>{creditedNow} credits were added to your balance. Thank you!</Notice>}
         {level === 'empty' && (
           <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-800 dark:bg-red-400/10 dark:text-red-400">

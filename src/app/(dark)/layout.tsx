@@ -48,11 +48,13 @@ export const metadata: Metadata = {
     type: 'website',
     url: siteConfig.url,
     siteName: siteConfig.name,
+    images: [siteConfig.ogImage],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Mirrae | Virtual try-on for online fashion stores',
     description: siteConfig.description,
+    images: [siteConfig.ogImage.url],
   },
 };
 

@@ -3,6 +3,8 @@ export const siteConfig = {
   url: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
   description:
     'Virtual try-on for online fashion stores. Shoppers upload one photo and see themselves in your product in about 30 seconds.',
+  // Link-preview picture (built by scripts/make-og-image.mjs); the relative url resolves against metadataBase
+  ogImage: { url: '/og-image.jpg', width: 1200, height: 630, alt: 'Mirrae: virtual try-on for online fashion stores' },
   baseLinks: {
     // Public routes
     landing: '/',

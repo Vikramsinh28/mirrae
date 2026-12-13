@@ -1,4 +1,4 @@
-import { findProductImage, type PageLike } from './product-image';
+import { findProductImage, hasProductStructuredData, type PageLike } from './product-image';
 
 const PAGE = 'https://shop.example.com/products/blue-shirt';
 
@@ -70,5 +70,22 @@ describe('findProductImage', () => {
 
   test('returns null when the page names no image', () => {
     expect(findProductImage(page({}), PAGE)).toBeNull();
+  });
+});
+
+describe('hasProductStructuredData', () => {
+  test('is true for a Product, also inside a @graph', () => {
+    expect(hasProductStructuredData(page(jsonLd({ '@type': 'Product', name: 'Shirt' })))).toBe(true);
+    expect(hasProductStructuredData(page(jsonLd({ '@graph': [{ '@type': 'WebSite' }, { '@type': ['Thing', 'Product'] }] })))).toBe(true);
+  });
+
+  test('is true even when the product has no usable image', () => {
+    expect(hasProductStructuredData(page(jsonLd({ '@type': 'Product', image: 'http://insecure.example.com/a.jpg' })))).toBe(true);
+  });
+
+  test('is false for a page with other structured data, broken JSON, or none', () => {
+    expect(hasProductStructuredData(page(jsonLd({ '@type': 'Organization' })))).toBe(false);
+    expect(hasProductStructuredData(page({ 'script[type="application/ld+json"]': [{ attributes: {}, text: '{not json' }] }))).toBe(false);
+    expect(hasProductStructuredData(page({}))).toBe(false);
   });
 });

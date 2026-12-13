@@ -38,6 +38,8 @@ export interface Strings {
     INVALID_PHOTO: string;
     INVALID_PRODUCT_IMAGE: string;
     CONSENT_REQUIRED: string;
+    /** Shown by the widget itself when the button is pressed before a photo is chosen (never a server code). */
+    NO_PHOTO: string;
     PAYLOAD_TOO_LARGE: string;
     NETWORK: string;
     TIMEOUT: string;
@@ -77,6 +79,7 @@ export const STRINGS: Record<Locale, Strings> = {
       INVALID_PHOTO: "We couldn't read that photo. Please choose a JPEG, PNG or WebP image.",
       INVALID_PRODUCT_IMAGE: "This product can't be tried on.",
       CONSENT_REQUIRED: 'Please agree to continue.',
+      NO_PHOTO: 'Choose a photo of yourself first.',
       PAYLOAD_TOO_LARGE: 'That photo is too large. Please choose a smaller one.',
       NETWORK: 'The connection was lost. Check your internet and try again.',
       TIMEOUT: 'This is taking longer than expected. Please try again.',
@@ -114,6 +117,7 @@ export const STRINGS: Record<Locale, Strings> = {
       INVALID_PHOTO: 'यह फ़ोटो पढ़ी नहीं जा सकी। कृपया JPEG, PNG या WebP फ़ोटो चुनें।',
       INVALID_PRODUCT_IMAGE: 'इस प्रोडक्ट पर ट्राई-ऑन नहीं हो सकता।',
       CONSENT_REQUIRED: 'आगे बढ़ने के लिए सहमति देना ज़रूरी है।',
+      NO_PHOTO: 'पहले अपनी फ़ोटो चुनें।',
       PAYLOAD_TOO_LARGE: 'फ़ोटो बहुत बड़ी है। कृपया छोटी फ़ोटो चुनें।',
       NETWORK: 'कनेक्शन टूट गया। कृपया इंटरनेट जाँचकर फिर कोशिश करें।',
       TIMEOUT: 'इसमें ज़्यादा समय लग रहा है। कृपया फिर कोशिश करें।',
@@ -151,6 +155,7 @@ export const STRINGS: Record<Locale, Strings> = {
       INVALID_PHOTO: 'تعذّرت قراءة الصورة. اختر صورة بصيغة JPEG أو PNG أو WebP.',
       INVALID_PRODUCT_IMAGE: 'لا يمكن تجربة هذا المنتج.',
       CONSENT_REQUIRED: 'الموافقة مطلوبة للمتابعة.',
+      NO_PHOTO: 'اختر صورة لنفسك أولاً.',
       PAYLOAD_TOO_LARGE: 'الصورة كبيرة جداً. اختر صورة أصغر.',
       NETWORK: 'انقطع الاتصال. تحقق من الإنترنت وحاول مجدداً.',
       TIMEOUT: 'يستغرق الأمر وقتاً أطول من المتوقع. حاول مجدداً.',

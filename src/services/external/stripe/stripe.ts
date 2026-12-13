@@ -5,7 +5,13 @@ import Stripe from 'stripe';
 /* Stripe Instance and API functions */
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY || '';
 
-export const stripe = new Stripe(stripeSecretKey);
+/** False on a deployment without Stripe (for example a Shopify-only one). */
+export const isStripeConfigured = stripeSecretKey.length > 0;
+
+// The Stripe SDK throws when it is constructed with an empty key, and this module is imported by routes such as the
+// webhook, so a missing key used to turn every request to them into an HTTP 500 at import time. A placeholder keeps
+// the import safe; any real Stripe call then fails with Stripe's own "invalid API key" error.
+export const stripe = new Stripe(stripeSecretKey || 'sk_not_configured');
 
 export const getStripeWebhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET || '';
 

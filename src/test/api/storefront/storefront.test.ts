@@ -10,6 +10,9 @@ import { TryOnService } from '@/services/internal/tryon';
 jest.mock('@/services/internal/storefront', () => ({
   StorefrontService: { openSession: jest.fn(), uploadPhoto: jest.fn(), startTryOn: jest.fn(), getStatus: jest.fn(), recordEvent: jest.fn() },
 }));
+jest.mock('@/lib/storefront/token', () => ({
+  verifyStorefrontToken: jest.fn((token: string) => (token === 'signed.token' ? { shopId: 's', sessionId: 'x' } : null)),
+}));
 jest.mock('@/services/internal/tryon', () => ({ TryOnService: { processJob: jest.fn() } }));
 jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: jest.fn() }));
 
@@ -216,6 +219,14 @@ describe('Storefront API routes', () => {
       const response = await post(valid, {});
 
       expect(response.status).toBe(401);
+      expect(service.startTryOn).not.toHaveBeenCalled();
+    });
+
+    test('refuses a forged token with 401 before it looks at the body', async () => {
+      const response = await post({}, { 'X-Storefront-Token': 'forged.token' });
+
+      expect(response.status).toBe(401);
+      expect((await response.json()).code).toBe('INVALID_TOKEN');
       expect(service.startTryOn).not.toHaveBeenCalled();
     });
 

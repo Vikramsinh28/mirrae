@@ -41,8 +41,9 @@ export const metadata: Metadata = {
     type: 'website',
     url: siteConfig.url,
     siteName: siteConfig.name,
+    images: [siteConfig.ogImage],
   },
-  twitter: { card: 'summary_large_image', title: TITLE, description: siteConfig.description },
+  twitter: { card: 'summary_large_image', title: TITLE, description: siteConfig.description, images: [siteConfig.ogImage.url] },
 };
 
 export default function MarketingLayout({

@@ -22,6 +22,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
     // Public marketing/legal pages - static content
     {
+      url: `${baseUrl}/contact`,
+      lastModified: currentDate,
+      changeFrequency: YEARLY,
+      priority: MEDIUM_PRIORITY,
+    },
+    {
       url: `${baseUrl}/privacy-policy`,
       lastModified: currentDate,
       changeFrequency: YEARLY,

@@ -2,15 +2,36 @@
 # builds arm64 images, which Cloud Run cannot run, so build here and not with a local `docker build`.
 #
 #   gcloud builds submit --config infra/cloudbuild.yaml \
-#     --substitutions _REGION=asia-southeast1,_REPO=mirrae,_APP_URL=https://mirrae.org .
+#     --substitutions _REGION=asia-southeast1,_REPO=mirrae,_APP_URL=https://mirrae.org,_GOOGLE_CLIENT_ID=<client id> .
 #
-# NEXT_PUBLIC_APP_URL is baked into the browser bundle, so _APP_URL must be the real https address.
+# Every NEXT_PUBLIC_* value is baked into the browser bundle when the image is built, so a runtime setting on
+# Cloud Run cannot supply it later:
+#   _APP_URL                  the real https address
+#   _GOOGLE_CLIENT_ID         Google OAuth web client id (required: without it the Google button is off)
+#   _STRIPE_PUBLISHABLE_KEY   pk_live_... (leave empty only while web card payments are not offered)
+#   _FILE_STORAGE_DRIVER      s3 (the code defaults to r2)
+# The build refuses to start without _GOOGLE_CLIENT_ID: a 2026-12-13 live audit found the sign-in dialog
+# crashing the site because a build shipped an empty id.
 substitutions:
   _REGION: asia-southeast1
   _REPO: mirrae
   _APP_URL: https://mirrae.org
+  _GOOGLE_CLIENT_ID: ''
+  _STRIPE_PUBLISHABLE_KEY: ''
+  _FILE_STORAGE_DRIVER: s3
 
 steps:
+  - id: check-config
+    name: ubuntu
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        if [ -z "${_GOOGLE_CLIENT_ID}" ]; then
+          echo "ERROR: pass --substitutions _GOOGLE_CLIENT_ID=<Google OAuth web client id>; an empty id breaks sign-in." >&2
+          exit 1
+        fi
+
   - id: app
     name: gcr.io/cloud-builders/docker
     args:
@@ -19,6 +40,12 @@ steps:
       - infra/Dockerfile
       - --build-arg
       - NEXT_PUBLIC_APP_URL=${_APP_URL}
+      - --build-arg
+      - NEXT_PUBLIC_GOOGLE_CLIENT_ID=${_GOOGLE_CLIENT_ID}
+      - --build-arg
+      - NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${_STRIPE_PUBLISHABLE_KEY}
+      - --build-arg
+      - NEXT_PUBLIC_FILE_STORAGE_DRIVER=${_FILE_STORAGE_DRIVER}
       - -t
       - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/mirrae:$BUILD_ID
       - -t
@@ -36,6 +63,12 @@ steps:
       - migrate
       - --build-arg
       - NEXT_PUBLIC_APP_URL=${_APP_URL}
+      - --build-arg
+      - NEXT_PUBLIC_GOOGLE_CLIENT_ID=${_GOOGLE_CLIENT_ID}
+      - --build-arg
+      - NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${_STRIPE_PUBLISHABLE_KEY}
+      - --build-arg
+      - NEXT_PUBLIC_FILE_STORAGE_DRIVER=${_FILE_STORAGE_DRIVER}
       - -t
       - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/migrate:$BUILD_ID
       - -t

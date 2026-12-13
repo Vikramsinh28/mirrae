@@ -5,7 +5,7 @@ import { floatingStyle } from './floating-position';
 import { HOST_TAG } from './host';
 import { directionOf, errorText, STRINGS, type Strings } from './i18n';
 import { findInlineAnchor, isProductPage, type AnchorDocument } from './placement';
-import { findProductImage } from './product-image';
+import { findProductImage, hasProductStructuredData } from './product-image';
 import { shareImage } from './share';
 import { BUTTON_CSS, MODAL_CSS } from './styles';
 
@@ -191,6 +191,12 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
       },
     });
     const canGo = state.consent && state.photo === 'ready';
+    // Say what is missing first: the photo, then the consent. A photo still being checked needs no message.
+    const blockedReason = (): string | null => {
+      if (state.photo === 'none') return strings.errors.NO_PHOTO;
+      if (state.photo === 'checking') return null;
+      return state.consent ? null : strings.errors.CONSENT_REQUIRED;
+    };
 
     return [
       el('p', { class: 'tips' }, strings.tips),
@@ -219,7 +225,7 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
         el('span', {}, strings.consent)
       ),
       state.error ? el('p', { class: 'error', role: 'alert' }, state.error) : null,
-      el('button', { type: 'button', class: 'go', 'aria-disabled': String(!canGo), onclick: () => (canGo ? void start() : setState({ error: state.consent ? null : strings.errors.CONSENT_REQUIRED })) }, strings.tryIt),
+      el('button', { type: 'button', class: 'go', 'aria-disabled': String(!canGo), onclick: () => (canGo ? void start() : setState({ error: blockedReason() })) }, strings.tryIt),
     ];
   }
 
@@ -379,13 +385,18 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
     anchor.after(buttonHost);
   };
 
+  // The floating button only belongs on a product page. On a home or collection page there is nothing to try on,
+  // so the shopper would upload a photo for nothing. A merchant who names an image or a target has chosen the spot.
+  const isProductContext = () =>
+    Boolean(config.productImage) || isProduct() || hasProductStructuredData(document);
+
   const target = config.target ? document.querySelector(config.target) : null;
   const anchor = inlineAnchor();
   if (target) {
     target.append(buttonHost);
   } else if (anchor) {
     placeInline(anchor);
-  } else {
+  } else if (isProductContext()) {
     placeFloating();
     // A theme may draw its product form after this script ran. The floating button is already there for the
     // shopper; once the page has loaded, move it under the form if the form turned up.
@@ -399,6 +410,9 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
         { once: true }
       );
     }
+  } else if (document.readyState !== 'complete') {
+    // Product data can be written into the page after this script ran: look again once the page has loaded.
+    window.addEventListener('load', () => isProductContext() && placeFloating(), { once: true });
   }
 
   return { open };

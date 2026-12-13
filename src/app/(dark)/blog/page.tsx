@@ -9,10 +9,10 @@ import { notFound } from 'next/navigation';
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: 'Blog - Mirrae',
+  title: 'Blog',
   description: 'Read our latest blog posts about Next.js, development, and best practices.',
   openGraph: {
-    title: 'Blog - Mirrae',
+    title: 'Blog | Mirrae',
     description: 'Read our latest blog posts about Next.js, development, and best practices.',
     type: 'website',
   },

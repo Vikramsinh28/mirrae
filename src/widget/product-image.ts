@@ -49,9 +49,8 @@ function imageOf(product: Record<string, unknown>): unknown {
   return first;
 }
 
-function fromStructuredData(doc: PageLike, pageUrl: string): string | null {
-  const scripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
-  for (const script of scripts) {
+function* productNodes(doc: PageLike): Generator<Record<string, unknown>> {
+  for (const script of Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))) {
     let data: unknown;
     try {
       data = JSON.parse(script.textContent ?? '');
@@ -59,12 +58,22 @@ function fromStructuredData(doc: PageLike, pageUrl: string): string | null {
       continue;
     }
     for (const node of structuredNodes(data)) {
-      if (!isProduct(node)) continue;
-      const image = toHttps(imageOf(node), pageUrl);
-      if (image) return image;
+      if (isProduct(node)) yield node;
     }
   }
+}
+
+function fromStructuredData(doc: PageLike, pageUrl: string): string | null {
+  for (const product of productNodes(doc)) {
+    const image = toHttps(imageOf(product), pageUrl);
+    if (image) return image;
+  }
   return null;
+}
+
+/** True when the page carries Product structured data (JSON-LD), which only product pages do. */
+export function hasProductStructuredData(doc: PageLike): boolean {
+  return !productNodes(doc).next().done;
 }
 
 export function findProductImage(doc: PageLike, pageUrl: string, explicit?: string): string | null {
