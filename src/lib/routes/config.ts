@@ -82,12 +82,22 @@ export const ALL_ROUTES: RouteConfig[] = [
   { path: '/app/admin/users', isPublic: false, accessTo: { GET: [ADMIN] } },
   { path: '/app/admin/shops', isPublic: false, accessTo: { GET: [ADMIN] } },
   { path: '/app/admin/shops/[id]', isPublic: false, accessTo: { GET: [ADMIN] } },
+  { path: '/app/admin/growth', isPublic: false, accessTo: { GET: [ADMIN] } },
+  { path: '/app/admin/growth/leads/[id]', isPublic: false, accessTo: { GET: [ADMIN] } },
+  { path: '/app/admin/growth/do-not-contact', isPublic: false, accessTo: { GET: [ADMIN] } },
 
   // API routes - admin overview and shops (every handler also checks the admin role itself)
   { path: '/api/admin/stats', isPublic: false, accessTo: { GET: [ADMIN] } },
   { path: '/api/admin/shops', isPublic: false, accessTo: { GET: [ADMIN] } },
   { path: '/api/admin/shops/[id]', isPublic: false, accessTo: { GET: [ADMIN], PATCH: [ADMIN] } },
   { path: '/api/admin/shops/[id]/credits', isPublic: false, accessTo: { POST: [ADMIN] } },
+  // API routes - admin growth pipeline (leads and the do-not-contact list)
+  { path: '/api/admin/growth/leads', isPublic: false, accessTo: { GET: [ADMIN], POST: [ADMIN] } },
+  { path: '/api/admin/growth/leads/[id]', isPublic: false, accessTo: { GET: [ADMIN], PATCH: [ADMIN] } },
+  { path: '/api/admin/growth/leads/[id]/notes', isPublic: false, accessTo: { POST: [ADMIN] } },
+  { path: '/api/admin/growth/leads/[id]/contacts', isPublic: false, accessTo: { POST: [ADMIN] } },
+  { path: '/api/admin/growth/leads/[id]/do-not-contact', isPublic: false, accessTo: { POST: [ADMIN] } },
+  { path: '/api/admin/growth/suppressions', isPublic: false, accessTo: { GET: [ADMIN], POST: [ADMIN] } },
 
   // API routes - packages
   {

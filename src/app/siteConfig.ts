@@ -29,6 +29,7 @@ export const siteConfig = {
       dashboard: '/app/admin',
       users: '/app/admin/users',
       shops: '/app/admin/shops',
+      growth: '/app/admin/growth',
     },
 
     // Other routes
