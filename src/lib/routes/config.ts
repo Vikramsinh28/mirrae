@@ -85,6 +85,7 @@ export const ALL_ROUTES: RouteConfig[] = [
   { path: '/app/admin/growth', isPublic: false, accessTo: { GET: [ADMIN] } },
   { path: '/app/admin/growth/leads/[id]', isPublic: false, accessTo: { GET: [ADMIN] } },
   { path: '/app/admin/growth/do-not-contact', isPublic: false, accessTo: { GET: [ADMIN] } },
+  { path: '/app/admin/growth/outbox', isPublic: false, accessTo: { GET: [ADMIN] } },
 
   // API routes - admin overview and shops (every handler also checks the admin role itself)
   { path: '/api/admin/stats', isPublic: false, accessTo: { GET: [ADMIN] } },
@@ -99,6 +100,12 @@ export const ALL_ROUTES: RouteConfig[] = [
   { path: '/api/admin/growth/leads/[id]/do-not-contact', isPublic: false, accessTo: { POST: [ADMIN] } },
   { path: '/api/admin/growth/suppressions', isPublic: false, accessTo: { GET: [ADMIN], POST: [ADMIN] } },
   { path: '/api/admin/growth/research', isPublic: false, accessTo: { GET: [ADMIN], POST: [ADMIN] } },
+  { path: '/api/admin/growth/leads/[id]/email', isPublic: false, accessTo: { GET: [ADMIN], POST: [ADMIN] } },
+  { path: '/api/admin/growth/outbox', isPublic: false, accessTo: { GET: [ADMIN] } },
+  { path: '/api/admin/growth/outbox/[id]', isPublic: false, accessTo: { PATCH: [ADMIN] } },
+  { path: '/api/admin/growth/outreach-settings', isPublic: false, accessTo: { PATCH: [ADMIN] } },
+  // Cloud Scheduler: guarded by OUTREACH_TICK_SECRET inside the handler
+  { path: '/api/internal/growth/tick', isPublic: true, accessTo: { POST: [] } },
 
   // API routes - packages
   {

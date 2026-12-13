@@ -30,6 +30,7 @@ export const siteConfig = {
       users: '/app/admin/users',
       shops: '/app/admin/shops',
       growth: '/app/admin/growth',
+      outbox: '/app/admin/growth/outbox',
     },
 
     // Other routes

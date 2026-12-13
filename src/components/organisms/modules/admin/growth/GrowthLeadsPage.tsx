@@ -105,9 +105,14 @@ export function GrowthLeadsPage() {
             <Input value={search} onChange={event => onFilter(setSearch)(event.target.value)} placeholder="Search store, website or email" className="h-9 max-w-xs text-xs" aria-label="Search leads" />
             <Input value={country} onChange={event => onFilter(setCountry)(event.target.value)} placeholder="Country" className="h-9 w-24 text-xs" aria-label="Filter by country code" maxLength={2} />
           </div>
-          <Link href="/app/admin/growth/do-not-contact" className="text-text-muted text-xs underline-offset-2 hover:underline">
-            Do-not-contact list
-          </Link>
+          <div className="flex gap-3">
+            <Link href="/app/admin/growth/outbox" className="text-text-muted text-xs underline-offset-2 hover:underline">
+              Outbox
+            </Link>
+            <Link href="/app/admin/growth/do-not-contact" className="text-text-muted text-xs underline-offset-2 hover:underline">
+              Do-not-contact list
+            </Link>
+          </div>
         </div>
 
         <ResearchBar />

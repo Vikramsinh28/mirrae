@@ -113,6 +113,28 @@ At most 4 requests to a store per research, user agent `MirraeResearch/1.0 (+htt
 
 **Not in G1:** sending email, demos, crawling beyond those pages, buying lists.
 
+## 7b. G2 in detail: write, approve, send, read replies (designed 2026-12-13)
+
+Split in two so sending can be watched on its own before replies are automated:
+
+**G2a: draft, approve, send**
+
+- **Who can be emailed:** a lead in QUALIFIED or DEMO_READY, country on the allowed list (GB first), with a BUSINESS address that is not suppressed and has not bounced. UK: the company must be found active on Companies House (PECR lets us email companies and LLPs, never sole traders); without that check the draft is refused.
+- **Composer:** Gemini drafts subject and body (UK English, under 120 words, plain text) from the research facts and a fixed outline (who we are, what we saw on their store, one sentence of value, one question). Rules in the prompt: no claim that is not in the facts, no sales numbers, no fake familiarity. A fixed footer that the AI never writes: sender name, `mirrae.org`, the business address if set, and "Not interested? Reply 'stop' and we will not write again." Every draft can be edited before approval.
+- **Approve queue** `/app/admin/growth/outbox`: drafts with the lead's research beside them; Edit, Approve, Skip. Shows today's sending budget.
+- **Sender:** Cloud Scheduler calls a secret-protected `POST /api/internal/growth/tick` every 5 minutes (same pattern as `mirrae-purge`). It sends at most one approved message per tick, only Monday to Friday 09:00-17:00 UK time, under a daily cap; it claims the message atomically (APPROVED -> SENDING), checks suppression and do-not-contact again right before sending, sends over SMTP (`nodemailer`) with `List-Unsubscribe`, and stores the Message-ID. The lead moves to CONTACTED.
+- **Brakes:** a manual pause switch, and an automatic pause when 3 or more bounces arrive in a day or bounces pass 2% of the last 50 sends.
+- **New data:** `OutreachMessage` (lead, contact, direction OUT/IN, step 1 or 2, subject, body, status DRAFT/APPROVED/SENDING/SENT/FAILED/SKIPPED/RECEIVED/BOUNCED, Message-ID, In-Reply-To, times, who approved), `LeadContact.bouncedAt`, and a one-row `OutreachSettings` (paused, daily cap, footer address, IMAP cursor).
+
+**G2b: replies, labels, follow-up**
+
+- **Reply reader** (same tick): reads new mail over IMAP (`imapflow`) from a saved UID cursor, so the mailbox itself is left alone for a human; matches a reply to our message by In-Reply-To/References (never by subject); a bounce notice marks the address bounced and the message BOUNCED.
+- **Classifier:** Gemini labels each reply INTERESTED / QUESTION / NOT_NOW / NOT_INTERESTED / UNSUBSCRIBE / OUT_OF_OFFICE; UNSUBSCRIBE and NOT_INTERESTED put the lead on do-not-contact at once; INTERESTED moves the lead to INTERESTED; the admin can correct any label.
+- **Follow-up:** 6 days after the first email, with no reply and no bounce, one follow-up is drafted into the approve queue (never sent without approval). Nothing after that.
+- **Inbox page:** replies with their labels, Interested and Question first.
+
+**Mailbox:** its SMTP/IMAP host, user and password live only in Secret Manager (`OUTREACH_SMTP_*`, `OUTREACH_IMAP_*`); the owner types the password there, never in chat or code.
+
 ## 8. Decisions needed
 
 1. **Sending mailbox.** Recommended: a second domain (for example `trymirrae.com`) with one mailbox, warmed for 2 to 3 weeks; keeps `mirrae.org` safe. Alternative: `connect@mirrae.org` at very low volume (risks the main domain).

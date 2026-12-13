@@ -116,6 +116,12 @@ export const NAVIGATION_ITEMS: NavigationSection[] = [
         roles: [ADMIN],
       },
       {
+        title: "Outbox",
+        url: siteConfig.baseLinks.admin.outbox,
+        icon: Mail,
+        roles: [ADMIN],
+      },
+      {
         title: "Packages",
         url: siteConfig.baseLinks.packages,
         icon: Package,

@@ -463,6 +463,11 @@ enum LeadEventType {
   CONTACT_ADDED
   DO_NOT_CONTACT
   RESEARCHED
+  EMAIL_DRAFTED
+  EMAIL_APPROVED
+  EMAIL_SKIPPED
+  EMAIL_SENT
+  EMAIL_FAILED
 }
 
 enum LeadResearchStatus {
@@ -497,6 +502,7 @@ model Lead {
   contacts  LeadContact[]
   events    LeadEvent[]
   research  LeadResearch[]
+  messages  OutreachMessage[]
 
   @@index([stage, updatedAt])
   @@index([country])
@@ -508,9 +514,11 @@ model LeadContact {
   email     String // lower case
   kind      LeadContactKind
   sourceUrl String? // the page the address was found on
+  bouncedAt DateTime? // mail to it was refused; never written to again
   createdAt DateTime        @default(now())
 
-  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead     Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  messages OutreachMessage[]
 
   @@unique([leadId, email])
   @@index([email])
@@ -557,4 +565,57 @@ model LeadResearch {
   lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId, createdAt])
+}
+
+enum OutreachDirection {
+  OUT
+  IN
+}
+
+enum OutreachStatus {
+  DRAFT
+  APPROVED
+  SENDING // claimed by one tick; never sent twice
+  SENT
+  FAILED
+  SKIPPED
+  RECEIVED
+  BOUNCED
+}
+
+// One email to or from a lead. Threads are matched by Message-ID / In-Reply-To, never by subject.
+model OutreachMessage {
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId       String            @db.Uuid
+  contactId    String?           @db.Uuid
+  direction    OutreachDirection
+  step         Int               @default(1) // 1 = first email, 2 = follow-up
+  subject      String
+  body         String
+  status       OutreachStatus
+  messageId    String?           @unique
+  inReplyTo    String?
+  error        String?
+  createdById  Int?
+  approvedById Int?
+  approvedAt   DateTime?
+  sentAt       DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  lead    Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contact LeadContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([status, approvedAt])
+  @@index([leadId, createdAt])
+  @@index([sentAt])
+}
+
+// Single row (id = 1): the outreach switches.
+model OutreachSettings {
+  id        Int      @id @default(1)
+  paused    Boolean  @default(false)
+  pauseNote String?
+  dailyCap  Int      @default(10)
+  updatedAt DateTime @updatedAt
 }
