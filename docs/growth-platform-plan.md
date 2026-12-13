@@ -90,6 +90,29 @@ Instead of an attachment, each email links to `https://mirrae.org/p/<token>`: th
 
 Everything is admin-only and does not change the Shopify app the reviewer is testing. Deploy each phase with care while review is open.
 
+## 7a. G1 in detail: researcher, scorer, Companies House (designed 2026-12-13)
+
+**What a "Research" press does for one lead** (button on the lead page, plus "Research next 20 NEW leads" on the pipeline; runs in the background with `after()`, one store at a time, about 5 s between requests, never two at once on the one Cloud Run instance):
+
+| Step | Requests | Kept |
+|---|---|---|
+| `robots.txt` | 1 | Paths it disallows for us are skipped |
+| Homepage | 1 | Shopify detection (`cdn.shopify.com`, `Shopify.theme`), title, `mailto:` links and addresses in the page, link to a contact page |
+| Contact page (only if linked from the homepage) | 0-1 | Addresses |
+| Shopify catalogue `/products.json?limit=50` (only if Shopify) | 0-1 | Product types and titles (garment categories), share of products with photos |
+| Companies House (UK leads with a company number or a name) | 1-2 | Company status (active / dissolved), type (ltd, llp), registered name |
+| Gemini (`VERTEX_CHECK_MODEL`, text only) | 1 | Three-line summary and fit notes from the facts above (no images) |
+
+At most 4 requests to a store per research, user agent `MirraeResearch/1.0 (+https://mirrae.org/contact)`. A 429, 403 or timeout stops that store at once and is stored as `BLOCKED` (never retried around); a lead is not researched again within 7 days.
+
+**Safety:** the fetcher reuses the private-address check from `lib/security/product-image.ts` (moved to a shared `lib/security/public-fetch.ts`): https only, the host must resolve to public addresses only, no redirects to another host, 1 MB and 10 s per response, HTML/JSON only. Pages are parsed as text (no script ever runs). Found addresses are kept only if they are on the store's own domain or a common mail provider, and the page they came from is recorded.
+
+**New data:** `LeadResearch` (one row per research: status OK / BLOCKED / FAILED, facts as JSON, summary, score breakdown, source URLs, time) and on `Lead`: `score`, `researchedAt`, `companyStatus`. Found addresses become `LeadContact` rows (suppressed ones skipped); a good research moves NEW to RESEARCHED.
+
+**Score (`lib/growth/score.ts`, pure, 0-100):** sells clothing +30, on Shopify +20, business address found +15, UK company active (ltd/llp) +15, products have photos +10, country we can email (GB first) +10; no address -20, dissolved company or sole trader -40, not clothing -50. 60 or more = QUALIFIED is suggested (the admin still moves it).
+
+**Not in G1:** sending email, demos, crawling beyond those pages, buying lists.
+
 ## 8. Decisions needed
 
 1. **Sending mailbox.** Recommended: a second domain (for example `trymirrae.com`) with one mailbox, warmed for 2 to 3 weeks; keeps `mirrae.org` safe. Alternative: `connect@mirrae.org` at very low volume (risks the main domain).

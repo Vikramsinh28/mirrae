@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { growthApi, type GrowthLeadsQuery, type LeadImportInput, type LeadUpdateInput } from '@/services/api/growth';
@@ -6,6 +6,8 @@ import { growthApi, type GrowthLeadsQuery, type LeadImportInput, type LeadUpdate
 const LEADS_KEY = ['growthLeads'];
 const LEAD_KEY = ['growthLead'];
 const SUPPRESSIONS_KEY = ['growthSuppressions'];
+const RESEARCH_KEY = ['growthResearchQueue'];
+const RESEARCH_POLL_MS = 5_000;
 const ALL = [LEADS_KEY, LEAD_KEY, SUPPRESSIONS_KEY];
 
 export function useGrowthLeads(query: GrowthLeadsQuery) {
@@ -52,6 +54,34 @@ export function useAddSuppression() {
   return useApiMutation({
     mutationFn: ({ value, reason }: { value: string; reason: string }) => growthApi.addSuppression(value, reason),
     invalidateQueries: ALL,
+    showSuccessToast: false,
+  });
+}
+
+/** The research queue; polled while anything is waiting or running, and the lead lists refresh as it finishes. */
+export function useResearchQueue() {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: RESEARCH_KEY,
+    queryFn: async () => {
+      const before = queryClient.getQueryData<{ queued: number; current: string | null }>(RESEARCH_KEY);
+      const status = await growthApi.researchStatus();
+      const wasBusy = !!before && (before.queued > 0 || before.current !== null);
+      // Refresh the leads whenever a lead finished (the one being researched changed) or the queue went idle
+      if (wasBusy && before.current !== status.current) {
+        queryClient.invalidateQueries({ queryKey: LEADS_KEY });
+        queryClient.invalidateQueries({ queryKey: LEAD_KEY });
+      }
+      return status;
+    },
+    refetchInterval: query => (query.state.data && (query.state.data.queued > 0 || query.state.data.current) ? RESEARCH_POLL_MS : false),
+  });
+}
+
+export function useStartResearch() {
+  return useApiMutation({
+    mutationFn: (input: { leadIds: string[] } | { next: number }) => growthApi.startResearch(input),
+    invalidateQueries: [RESEARCH_KEY],
     showSuccessToast: false,
   });
 }

@@ -84,3 +84,11 @@ export type GrowthLeadsQuery = z.infer<typeof growthLeadsQuerySchema>;
 export type LeadImportRow = z.infer<typeof leadImportRowSchema>;
 export type LeadUpdate = z.infer<typeof leadUpdateSchema>;
 export type SuppressionsQuery = z.infer<typeof suppressionsQuerySchema>;
+
+const MAX_RESEARCH_BATCH = 20;
+
+/** Research some leads by id, or the next N never-researched NEW leads. */
+export const researchRequestSchema = z.union([
+  z.object({ leadIds: z.array(z.string().uuid()).min(1).max(MAX_RESEARCH_BATCH) }).strict(),
+  z.object({ next: z.number().int().min(1).max(MAX_RESEARCH_BATCH) }).strict(),
+]);

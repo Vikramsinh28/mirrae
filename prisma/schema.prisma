@@ -462,6 +462,13 @@ enum LeadEventType {
   NOTE
   CONTACT_ADDED
   DO_NOT_CONTACT
+  RESEARCHED
+}
+
+enum LeadResearchStatus {
+  OK
+  BLOCKED // the store refused us (429/403/robots): never retried around
+  FAILED // unreachable, timed out or not a website
 }
 
 enum SuppressionKind {
@@ -481,11 +488,15 @@ model Lead {
   source         String // where it came from, e.g. "manual" or "csv:uk-list.csv"
   stage          LeadStage    @default(NEW)
   stageChangedAt DateTime     @default(now())
+  score          Int? // 0-100 from the last research, see lib/growth/score.ts
+  companyStatus  String? // from Companies House, e.g. "active", "dissolved"
+  researchedAt   DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  contacts LeadContact[]
-  events   LeadEvent[]
+  contacts  LeadContact[]
+  events    LeadEvent[]
+  research  LeadResearch[]
 
   @@index([stage, updatedAt])
   @@index([country])
@@ -528,4 +539,22 @@ model Suppression {
   reason    String
   addedById Int? // plain id: the entry must outlive the admin account
   createdAt DateTime        @default(now())
+}
+
+// One research run of a lead's public website (and Companies House). facts holds what was found, as JSON.
+model LeadResearch {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId     String             @db.Uuid
+  status     LeadResearchStatus
+  facts      Json
+  summary    String?
+  score      Int?
+  breakdown  Json // score points per reason
+  sourceUrls String[]
+  adminId    Int?
+  createdAt  DateTime           @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
 }

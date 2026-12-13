@@ -13,6 +13,7 @@ import type { GrowthLead } from '@/services/api/growth';
 
 import { LeadContactsCard } from './LeadContactsCard';
 import { LeadDetailsCard } from './LeadDetailsCard';
+import { LeadResearchCard } from './LeadResearchCard';
 import { LeadStageBadge } from './LeadStageBadge';
 import { LeadTimelineCard } from './LeadTimelineCard';
 
@@ -74,7 +75,10 @@ export function GrowthLeadPage({ leadId }: { leadId: string }) {
                 <LeadContactsCard lead={lead} />
                 {lead.stage !== 'DO_NOT_CONTACT' && <DoNotContactCard lead={lead} />}
               </div>
-              <LeadTimelineCard lead={lead} />
+              <div className="grid content-start gap-4">
+                <LeadResearchCard lead={lead} />
+                <LeadTimelineCard lead={lead} />
+              </div>
             </div>
           </>
         )}

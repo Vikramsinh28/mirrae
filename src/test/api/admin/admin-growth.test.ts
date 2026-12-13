@@ -5,11 +5,20 @@
 import { NextRequest } from 'next/server';
 
 import { getAuthUser } from '@/lib/auth/jwt';
+import { after } from 'next/server';
+
 import { GrowthLeadService } from '@/services/internal/growth/leads';
+import { enqueueResearch } from '@/services/internal/growth/research';
 import { getUserById } from '@/services/repositories/user';
 
 jest.mock('@/lib/auth/jwt', () => ({ getAuthUser: jest.fn(), JWT_KEY: 'auth-token' }));
 jest.mock('@/services/repositories/user', () => ({ getUserById: jest.fn() }));
+jest.mock('@/services/internal/growth/research', () => ({
+  enqueueResearch: jest.fn(),
+  drainResearchQueue: jest.fn(),
+  researchQueueStatus: jest.fn(() => ({ queued: 0, current: null })),
+}));
+jest.mock('next/server', () => ({ ...jest.requireActual('next/server'), after: jest.fn() }));
 jest.mock('@/services/internal/growth/leads', () => ({
   GrowthLeadService: {
     list: jest.fn(),
@@ -46,8 +55,10 @@ const notesRoute = () => import('@/app/api/admin/growth/leads/[id]/notes/route')
 const contactsRoute = () => import('@/app/api/admin/growth/leads/[id]/contacts/route');
 const stopRoute = () => import('@/app/api/admin/growth/leads/[id]/do-not-contact/route');
 const suppressionsRoute = () => import('@/app/api/admin/growth/suppressions/route');
+const researchRoute = () => import('@/app/api/admin/growth/research/route');
+const enqueue = enqueueResearch as jest.MockedFunction<typeof enqueueResearch>;
 
-const allServiceCalls = () => Object.values(service).reduce((sum, fn) => sum + (fn as jest.Mock).mock.calls.length, 0);
+const allServiceCalls = () => Object.values(service).reduce((sum, fn) => sum + (fn as jest.Mock).mock.calls.length, 0) + enqueue.mock.calls.length;
 
 describe('Admin growth API', () => {
   beforeEach(() => {
@@ -65,6 +76,8 @@ describe('Admin growth API', () => {
     ['POST do-not-contact', async () => (await stopRoute()).POST(call(`${BASE}/leads/${LEAD_ID}/do-not-contact`, 'POST', { reason: 'Asked' }), ctx())],
     ['GET suppressions', async () => (await suppressionsRoute()).GET(call(`${BASE}/suppressions`))],
     ['POST suppression', async () => (await suppressionsRoute()).POST(call(`${BASE}/suppressions`, 'POST', { value: 'a.co.uk', reason: 'Asked' }))],
+    ['GET research', async () => (await researchRoute()).GET(call(`${BASE}/research`))],
+    ['POST research', async () => (await researchRoute()).POST(call(`${BASE}/research`, 'POST', { next: 5 }))],
   ])('%s', (_name, run) => {
     test('refuses someone who is not signed in', async () => {
       signInAs(null);
@@ -162,5 +175,33 @@ describe('Admin growth API', () => {
 
     service.addSuppression.mockResolvedValueOnce({ ok: false, reason: 'EXISTS' });
     expect((await (await suppressionsRoute()).POST(call(`${BASE}/suppressions`, 'POST', { value: 'a.co.uk', reason: 'Asked' }))).status).toBe(409);
+  });
+
+  test('queues research and starts the work after the response', async () => {
+    enqueue.mockResolvedValue({ accepted: 2, skipped: 0 });
+
+    const response = await (await researchRoute()).POST(call(`${BASE}/research`, 'POST', { leadIds: [LEAD_ID] }));
+
+    expect(response.status).toBe(202);
+    expect(enqueue).toHaveBeenCalledWith(1, { leadIds: [LEAD_ID] });
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  test('starts nothing when no lead was accepted', async () => {
+    enqueue.mockResolvedValue({ accepted: 0, skipped: 1 });
+
+    await (await researchRoute()).POST(call(`${BASE}/research`, 'POST', { next: 3 }));
+
+    expect(after).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['both kinds at once', { leadIds: [LEAD_ID], next: 2 }],
+    ['too many leads', { next: 21 }],
+    ['an id that is not a uuid', { leadIds: ['abc'] }],
+    ['nothing', {}],
+  ])('refuses a research request with %s', async (_name, body) => {
+    expect((await (await researchRoute()).POST(call(`${BASE}/research`, 'POST', body))).status).toBe(400);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 });
