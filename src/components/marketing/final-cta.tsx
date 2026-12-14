@@ -25,6 +25,14 @@ export function FinalCta() {
           <AuthCta href={siteConfig.baseLinks.home} className={ctaSolid}>
             Start free
           </AuthCta>
+          <a
+            href={siteConfig.shopifyAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={ctaOutline}
+          >
+            Add to Shopify
+          </a>
           <Link href="/contact" className={ctaOutline}>
             Book a demo
           </Link>
