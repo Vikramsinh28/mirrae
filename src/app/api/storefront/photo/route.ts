@@ -2,6 +2,7 @@ import {
   clientIp,
   requestOrigin,
   MAX_PHOTO_BYTES,
+  BodyInterruptedError,
   readBodyCapped,
   storefrontFailure,
   storefrontJson,
@@ -35,6 +36,10 @@ export async function POST(request: NextRequest) {
 
     return storefrontJson(request, { photoKey: result.photoKey });
   } catch (error) {
+    if (error instanceof BodyInterruptedError) {
+      console.warn('Storefront photo upload interrupted by the client');
+      return storefrontFailure(request, { reason: 'UPLOAD_INTERRUPTED' });
+    }
     console.error('Error uploading storefront photo:', error);
     return storefrontFailure(request, { reason: 'SERVER_ERROR' });
   }
