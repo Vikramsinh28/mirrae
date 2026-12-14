@@ -1,5 +1,5 @@
 /**
- * Live legal text (draft v0.1, pending lawyer review). This file is now the source of truth for the page;
+ * Live legal text (v0.1). This file is now the source of truth for the page;
  * docs/legal/ keeps the earlier drafts for history. Update both the text and LEGAL_LAST_UPDATED when you change it.
  */
 export const termsOfServiceMarkdown = `# Terms of Service
