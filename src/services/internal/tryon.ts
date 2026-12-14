@@ -26,6 +26,8 @@ const STALE_JOB_MS = 3 * 60 * 1000;
 const MAX_RESULT_BYTES = 16 * 1024 * 1024;
 const MAX_INPUT_BYTES = 20 * 1024 * 1024;
 const INPUT_DOWNLOAD_TIMEOUT_MS = 15_000;
+// A claimed charge that cannot be paid from the plan is a free try-on, so a passing database error gets one more try
+const PLAN_CHARGE_ATTEMPTS = 2;
 const GENERIC_FAILURE = 'Try-on failed. You have not been charged.';
 
 // Stored in TryOnJob.error as the problem code; mapped to these messages when the status is read, so no
@@ -129,12 +131,34 @@ async function deleteShopperPhoto(key: string) {
   }
 }
 
-async function chargeOnce(job: { id: string; userId: number }, amount: number) {
+/**
+ * Pays from the shop's plan, trying twice: the job's charge is already claimed, so giving up means a free try-on.
+ * The plan transaction is all-or-nothing, so a retry after a failure can never spend the allowance twice.
+ * Returns the part left for bought credits, or null when both attempts failed (logged for manual reconciling).
+ */
+async function payFromPlanWithRetry(jobId: string, shopId: string, amount: number): Promise<number | null> {
+  for (let attempt = 1; attempt <= PLAN_CHARGE_ATTEMPTS; attempt += 1) {
+    try {
+      return await repo.payFromShopPlan(jobId, shopId, amount);
+    } catch (error) {
+      if (attempt === PLAN_CHARGE_ATTEMPTS) {
+        console.error('Try-on plan charge failed after successful generation', { jobId, error });
+      }
+    }
+  }
+  return null;
+}
+
+async function chargeOnce(job: { id: string; userId: number; shopId: string | null }, amount: number) {
   if (!(await repo.claimJobCharge(job.id))) return;
+
+  // A shop's monthly plan pays first; only what it does not cover comes from the owner's bought credits.
+  const fromCredits = job.shopId ? await payFromPlanWithRetry(job.id, job.shopId, amount) : amount;
+  if (fromCredits === null || fromCredits <= 0) return;
 
   const charge = await CreditService.deductCredits({
     userId: job.userId,
-    amount,
+    amount: fromCredits,
     operation: 'TRYON',
     objectId: job.id,
     description: 'Virtual try-on',

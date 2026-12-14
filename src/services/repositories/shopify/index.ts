@@ -78,6 +78,12 @@ export const markShopifyShopUninstalled = async (domain: string): Promise<void> 
       where: { platform: PLATFORM, domain, uninstalledAt: null, status: { in: ['SUSPENDED', 'PAUSED'] } },
       data: { uninstalledAt: now },
     }),
+    // Shopify cancels every app subscription when the app is uninstalled, so the shop is back on the free plan
+    prisma.shop.updateMany({ where: { platform: PLATFORM, domain }, data: { plan: 'FREE' } }),
+    prisma.shopifySubscription.updateMany({
+      where: { shopDomain: domain, status: { in: ['PENDING', 'ACTIVE', 'FROZEN'] } },
+      data: { status: 'CANCELLED', endedAt: now },
+    }),
   ]);
 };
 

@@ -139,28 +139,41 @@ enum ShopStatus {
   PAUSED // Set by the merchant to stop try-ons (and spend) immediately; they can resume
 }
 
+// Monthly plan of a Shopify shop (prices and allowances in src/lib/shopify/plans.ts). Other shops stay FREE and are
+// paid from bought credits only.
+enum ShopPlan {
+  FREE
+  STARTER
+  GROWTH
+  PRO
+}
+
 // A storefront that embeds the try-on widget. Its try-ons are paid from the owner's credits.
 model Shop {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId        Int // The merchant (User) whose credits pay for this shop's try-ons
-  name           String
-  platform       ShopPlatform @default(WEB)
-  domain         String // Store domain without scheme, e.g. store.myshopify.com
-  publicKey      String       @unique // pk_..., safe to embed in storefront pages
-  allowedOrigins String[] // Exact origins the widget may run on, e.g. https://www.example.com
-  imageHosts     String[] // Hosts product images may be downloaded from (SSRF allowlist)
-  status         ShopStatus   @default(ACTIVE)
-  dailyTryOnCap  Int          @default(200) // Max try-ons started per UTC day across all shoppers
-  contactEmail   String? // Shopify stores: the store contact email as Shopify states it. Self-asserted: never used to link accounts
-  uninstalledAt  DateTime? // Shopify stores: when the app was uninstalled; cleared on reinstall
-  verifiedAt     DateTime? // When the merchant proved they own the website (DNS record). Shopify shops are verified by Shopify. WEB shops are not served until this is set
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId         Int // The merchant (User) whose credits pay for this shop's try-ons
+  name            String
+  platform        ShopPlatform @default(WEB)
+  domain          String // Store domain without scheme, e.g. store.myshopify.com
+  publicKey       String       @unique // pk_..., safe to embed in storefront pages
+  allowedOrigins  String[] // Exact origins the widget may run on, e.g. https://www.example.com
+  imageHosts      String[] // Hosts product images may be downloaded from (SSRF allowlist)
+  status          ShopStatus   @default(ACTIVE)
+  dailyTryOnCap   Int          @default(200) // Max try-ons started per UTC day across all shoppers
+  contactEmail    String? // Shopify stores: the store contact email as Shopify states it. Self-asserted: never used to link accounts
+  uninstalledAt   DateTime? // Shopify stores: when the app was uninstalled; cleared on reinstall
+  verifiedAt      DateTime? // When the merchant proved they own the website (DNS record). Shopify shops are verified by Shopify. WEB shops are not served until this is set
+  plan            ShopPlan     @default(FREE) // Shopify shops: the plan whose monthly allowance pays try-ons before bought credits
+  planPeriodStart DateTime     @default(now()) // Start of the current 30-day allowance period; moves forward by whole periods, never on a plan change
+  planCreditsUsed Float        @default(0) // Allowance credits used in the period that starts at planPeriodStart
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
-  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  tryOnJobs TryOnJob[]
-  events    StorefrontEvent[]
-  charges   ShopifyCharge[]
+  owner         User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tryOnJobs     TryOnJob[]
+  events        StorefrontEvent[]
+  charges       ShopifyCharge[]
+  subscriptions ShopifySubscription[]
 
   @@unique([platform, domain])
   @@index([ownerId])
@@ -218,6 +231,37 @@ model ShopifyCharge {
   @@index([shopId, status])
 }
 
+enum ShopifySubscriptionStatus {
+  PENDING
+  ACTIVE
+  DECLINED
+  EXPIRED
+  CANCELLED
+  FROZEN
+}
+
+// One monthly plan subscription created through Shopify Billing. The shop's plan follows the subscription Shopify
+// reports ACTIVE; when that one ends the shop goes back to FREE. Kept (with shopId cleared) when a shop is erased,
+// because it is a financial record.
+model ShopifySubscription {
+  id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shopId      String?                   @db.Uuid
+  shopDomain  String
+  gid         String                    @unique // gid://shopify/AppSubscription/123
+  plan        ShopPlan
+  priceUsd    Decimal                   @db.Decimal(10, 2)
+  test        Boolean
+  status      ShopifySubscriptionStatus @default(PENDING)
+  activatedAt DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  shop Shop? @relation(fields: [shopId], references: [id], onDelete: SetNull)
+
+  @@index([shopId, status])
+}
+
 enum StorefrontEventType {
   WIDGET_OPENED
   RESULT_VIEWED
@@ -261,6 +305,7 @@ model TryOnJob {
   error           String?
   consentAt       DateTime // Shopper consent to process the photo
   chargedAt       DateTime? // Set once when the credits for this job are deducted
+  paidFromPlan    Float       @default(0) // Part of the charge paid from the shop's plan allowance (the rest from bought credits)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   expiresAt       DateTime
@@ -499,10 +544,10 @@ model Lead {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  contacts  LeadContact[]
-  events    LeadEvent[]
-  research  LeadResearch[]
-  messages  OutreachMessage[]
+  contacts LeadContact[]
+  events   LeadEvent[]
+  research LeadResearch[]
+  messages OutreachMessage[]
 
   @@index([stage, updatedAt])
   @@index([country])

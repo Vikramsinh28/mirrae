@@ -225,3 +225,88 @@ export async function setAppMetafields(input: AdminCall & { metafields: readonly
     throw new ShopifyApiError(`Shopify refused the metafields (set metafields): ${userErrorText(result.data.metafieldsSet.userErrors)}`);
   }
 }
+
+const CREATE_SUBSCRIPTION = `mutation CreateSubscription($name: String!, $returnUrl: URL!, $test: Boolean, $lineItems: [AppSubscriptionLineItemInput!]!) {
+  appSubscriptionCreate(name: $name, returnUrl: $returnUrl, test: $test, lineItems: $lineItems, replacementBehavior: APPLY_IMMEDIATELY) {
+    appSubscription { id }
+    confirmationUrl
+    userErrors { field message }
+  }
+}`;
+
+const CANCEL_SUBSCRIPTION = `mutation CancelSubscription($id: ID!) {
+  appSubscriptionCancel(id: $id, prorate: false) {
+    appSubscription { id status }
+    userErrors { field message }
+  }
+}`;
+
+const SUBSCRIPTION_STATUSES = `query SubscriptionStatuses($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on AppSubscription { id status } }
+}`;
+
+const createSubscriptionSchema = z.object({
+  appSubscriptionCreate: z.object({
+    appSubscription: z.object({ id: z.string().min(1) }).nullable(),
+    confirmationUrl: z.string().nullable(),
+    userErrors: z.array(z.object({ message: z.string() })),
+  }),
+});
+
+const cancelSubscriptionSchema = z.object({
+  appSubscriptionCancel: z.object({
+    appSubscription: z.object({ id: z.string(), status: z.string() }).nullable(),
+    userErrors: z.array(z.object({ message: z.string() })),
+  }),
+});
+
+const subscriptionStatusesSchema = z.object({
+  // A node that is gone or is not a subscription comes back as null or {}
+  nodes: z.array(z.object({ id: z.string().optional(), status: z.string().optional() }).nullable()),
+});
+
+/** Asks Shopify to bill the merchant every 30 days for a plan. The merchant approves it on the returned page. */
+export async function createRecurringSubscription(
+  input: AdminCall & { name: string; priceUsd: number; returnUrl: string; test: boolean }
+): Promise<CreatedPurchase> {
+  const { name, priceUsd, returnUrl, test, ...call } = input;
+  const lineItems = [{ plan: { appRecurringPricingDetails: { price: { amount: priceUsd, currencyCode: 'USD' }, interval: 'EVERY_30_DAYS' } } }];
+  const data = await graphql(call, CREATE_SUBSCRIPTION, { name, returnUrl, test, lineItems }, 'create subscription');
+
+  const parsed = createSubscriptionSchema.safeParse(data);
+  if (!parsed.success) throw new ShopifyApiError('Shopify did not return the subscription (create subscription)');
+
+  const { appSubscription, confirmationUrl, userErrors } = parsed.data.appSubscriptionCreate;
+  if (userErrors.length > 0 || !appSubscription || !confirmationUrl) {
+    throw new ShopifyApiError(`Shopify refused the subscription (create subscription): ${userErrorText(userErrors) || 'no reason given'}`);
+  }
+  return { gid: appSubscription.id, confirmationUrl };
+}
+
+/**
+ * Ends a subscription now, WITHOUT a refund for the rest of the period: the allowance is handed out at the start of a
+ * period, so a refund would let a shop use a whole month's try-ons (which cost us real money) and get its money back.
+ * Returns Shopify's new status.
+ */
+export async function cancelRecurringSubscription(input: AdminCall & { gid: string }): Promise<string> {
+  const { gid, ...call } = input;
+  const parsed = cancelSubscriptionSchema.safeParse(await graphql(call, CANCEL_SUBSCRIPTION, { id: gid }, 'cancel subscription'));
+  if (!parsed.success) throw new ShopifyApiError('Shopify did not return the subscription (cancel subscription)');
+
+  const { appSubscription, userErrors } = parsed.data.appSubscriptionCancel;
+  if (userErrors.length > 0 || !appSubscription) {
+    throw new ShopifyApiError(`Shopify refused the cancellation (cancel subscription): ${userErrorText(userErrors) || 'no reason given'}`);
+  }
+  return appSubscription.status;
+}
+
+/** The current status of the given subscriptions as Shopify reports them (ids Shopify does not know are left out). */
+export async function fetchSubscriptionStatuses(input: AdminCall & { gids: readonly string[] }): Promise<{ gid: string; status: string }[]> {
+  const { gids, ...call } = input;
+  if (gids.length === 0) return [];
+
+  const parsed = subscriptionStatusesSchema.safeParse(await graphql(call, SUBSCRIPTION_STATUSES, { ids: gids }, 'subscription statuses'));
+  if (!parsed.success) throw new ShopifyApiError('Shopify did not return the subscriptions (subscription statuses)');
+
+  return parsed.data.nodes.flatMap(node => (node?.id && node.status ? [{ gid: node.id, status: node.status }] : []));
+}

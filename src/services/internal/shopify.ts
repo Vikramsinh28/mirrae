@@ -6,6 +6,7 @@ import { fetchShopProfile, setAppMetafields, ShopifyApiError, type ShopProfile }
 import * as repo from '@/services/repositories/shopify';
 import { CreditService } from './credit';
 import { ShopService, uniqueViolationOn, type ShopUsage } from './shop';
+import { planSummary, type PlanSummary } from './shopify-plans';
 import type { UpdateShopInput } from '@/validations/shop';
 
 /** Mirrae for Shopify stores: installing, uninstalling and erasing a shop. Callers verify the Shopify token or webhook signature first. */
@@ -34,6 +35,7 @@ type ResolvedShop = { ok: true; row: Shop } | { ok: false; reason: 'SHOPIFY_ERRO
 export interface ShopifyOverview {
   shop: InstalledShop;
   credits: number;
+  plan: PlanSummary;
   usage: ShopUsage;
 }
 
@@ -125,7 +127,7 @@ export class ShopifyService {
     // The shop was just read, so a missing shop here means it was erased a moment ago: treat it as a failed lookup.
     if (!usage.ok) return { ok: false, reason: 'SHOPIFY_ERROR' };
 
-    return { ok: true, overview: { shop: toInstalled(row), credits, usage: usage.usage } };
+    return { ok: true, overview: { shop: toInstalled(row), credits, plan: planSummary(row), usage: usage.usage } };
   }
 
   /** The merchant switches the try-on button on or off. Only a shop that is already installed can be changed. */
