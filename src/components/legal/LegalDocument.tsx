@@ -82,17 +82,6 @@ export function LegalDocument({ title, path, markdown }: LegalDocumentProps) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <div className="container relative mx-auto px-4 py-12 sm:px-6 sm:py-16">
         <div className="mx-auto max-w-4xl">
-          <div
-            role="note"
-            className="mb-8 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"
-          >
-            <strong>Draft v0.1.</strong> This text is being reviewed by a lawyer and may change. If you have a question
-            about it, write to{' '}
-            <a className="underline" href="mailto:connect@mirrae.org">
-              connect@mirrae.org
-            </a>
-            .
-          </div>
           <article>
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
               {markdown}
