@@ -23,6 +23,8 @@ const FAILURES: Record<string, { status: number; message: string }> = {
   PAYLOAD_TOO_LARGE: { status: 413, message: 'That photo is too large' },
   BAD_REQUEST: { status: 400, message: 'Invalid request' },
   SERVER_ERROR: { status: 500, message: 'Something went wrong. Please try again.' },
+  // The shopper's connection dropped while the photo was uploading: a client problem, not a server fault.
+  UPLOAD_INTERRUPTED: { status: 400, message: 'The upload was interrupted. Please try again.' },
   MISSING_TOKEN: { status: 401, message: 'Your session expired. Please reload the page.' },
 };
 
@@ -82,6 +84,14 @@ export function storefrontFailure(
   return withCors(request, response);
 }
 
+/** The client closed or lost the connection before the whole body arrived. */
+export class BodyInterruptedError extends Error {
+  constructor() {
+    super('Request body was interrupted');
+    this.name = 'BodyInterruptedError';
+  }
+}
+
 /** Reads a request body into memory, refusing it as soon as it passes the limit (the length header can lie). */
 export async function readBodyCapped(request: NextRequest, maxBytes: number): Promise<Uint8Array | null> {
   const declared = Number(request.headers.get('content-length'));
@@ -93,7 +103,13 @@ export async function readBodyCapped(request: NextRequest, maxBytes: number): Pr
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      throw new BodyInterruptedError();
+    }
+    const { done, value } = chunk;
     if (done) break;
     total += value.byteLength;
     if (total > maxBytes) {

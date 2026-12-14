@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 
-import { requestOrigin } from './http';
+import { BodyInterruptedError, readBodyCapped, requestOrigin } from './http';
 
 const request = (headers: Record<string, string>, url = 'http://localhost:3000/api/storefront/status') =>
   new NextRequest(url, { headers });
@@ -24,5 +24,44 @@ describe('requestOrigin', () => {
     ['a request with no fetch metadata at all', {}],
   ])('treats %s as unknown, never as trusted', (_name, headers) => {
     expect(requestOrigin(request(headers))).toBe('');
+  });
+});
+
+describe('readBodyCapped', () => {
+  const post = (body: ReadableStream<Uint8Array>) =>
+    new NextRequest('http://localhost:3000/api/storefront/photo', {
+      method: 'POST',
+      body,
+      duplex: 'half',
+    } as ConstructorParameters<typeof NextRequest>[1]);
+
+  test('returns the bytes of a complete body', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2, 3]));
+        controller.close();
+      },
+    });
+    expect(Array.from((await readBodyCapped(post(body), 10)) ?? [])).toEqual([1, 2, 3]);
+  });
+
+  test('returns null when the body passes the limit', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(20));
+        controller.close();
+      },
+    });
+    expect(await readBodyCapped(post(body), 10)).toBeNull();
+  });
+
+  test('throws BodyInterruptedError when the client drops the connection mid-upload', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]));
+        controller.error(new Error('aborted'));
+      },
+    });
+    await expect(readBodyCapped(post(body), 10)).rejects.toBeInstanceOf(BodyInterruptedError);
   });
 });
