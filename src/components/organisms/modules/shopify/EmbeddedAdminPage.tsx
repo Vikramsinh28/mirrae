@@ -16,6 +16,7 @@ import { themeEditorLink } from '@/lib/shopify/links';
 import type { ShopifyOverview } from '@/services/api/shopify-admin';
 
 import { UsageDetails, UsageRangePicker } from '../shops/ShopUsageDetails';
+import { PlanCard } from './PlanCard';
 
 function Notice({ children, tone = 'info' }: { children: React.ReactNode; tone?: 'info' | 'warn' | 'error' }) {
   const colors = {
@@ -30,14 +31,27 @@ function Notice({ children, tone = 'info' }: { children: React.ReactNode; tone?:
   );
 }
 
-function CreditsCard({ credits, creditedNow, onBuy, buying, error }: { credits: number; creditedNow: number; onBuy: (packId: string) => void; buying: boolean; error: string | null }) {
-  const level = creditLevel(credits);
+type CreditsCardProps = {
+  credits: number;
+  planLeft: number;
+  creditedNow: number;
+  onBuy: (packId: string) => void;
+  buying: boolean;
+  error: string | null;
+};
+
+function CreditsCard({ credits, planLeft, creditedNow, onBuy, buying, error }: CreditsCardProps) {
+  // Shoppers are only turned away when both the plan's credits and the bought ones are gone
+  const level = creditLevel(credits + planLeft);
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Credits</CardTitle>
-        <CardDescription>Each try-on uses 1 credit (front view) or 2 (front, side and back).</CardDescription>
+        <CardTitle>Extra credits</CardTitle>
+        <CardDescription>
+          Used after your monthly plan credits run out, and they never expire. Each try-on uses 1 credit (front view) or 2 (front, side and
+          back).
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         <p className="text-text text-2xl font-semibold">{formatCredits(credits)}</p>
@@ -45,7 +59,8 @@ function CreditsCard({ credits, creditedNow, onBuy, buying, error }: { credits: 
         {level === 'empty' && (
           <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-800 dark:bg-red-400/10 dark:text-red-400">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            You are out of credits. Shoppers see &quot;Try-on is temporarily unavailable&quot; until you add more.
+            Your plan credits and extra credits are used up. Shoppers see &quot;Try-on is temporarily unavailable&quot; until your plan
+            renews, you upgrade, or you buy extra credits.
           </p>
         )}
         {level === 'low' && (
@@ -90,7 +105,7 @@ function SetupCard({ overview, apiKey }: { overview: ShopifyOverview; apiKey: st
 
 function Dashboard({ apiKey }: { apiKey: string }) {
   const [days, setDays] = useState<number>(30);
-  const { overview, setLive, buy, creditedNow } = useShopifyAdmin(apiKey, days);
+  const { overview, setLive, buy, changePlan, creditedNow } = useShopifyAdmin(apiKey, days);
 
   if (overview.isLoading) return <Skeleton className="h-64 rounded-lg" />;
   if (overview.isError || !overview.data) {
@@ -132,7 +147,14 @@ function Dashboard({ apiKey }: { apiKey: string }) {
       {shop.status === 'SUSPENDED' && <Notice tone="error">This shop has been suspended, so shoppers cannot use the button. Please contact support.</Notice>}
 
       <SetupCard overview={overview.data} apiKey={apiKey} />
-      <CreditsCard credits={overview.data.credits} creditedNow={creditedNow} onBuy={packId => buy.mutate(packId)} buying={buy.isPending} error={buy.isError ? buy.error.message : null} />
+      <PlanCard
+        summary={overview.data.plan}
+        isChanging={changePlan.isPending}
+        error={changePlan.isError ? changePlan.error.message : null}
+        onChoose={planId => changePlan.mutate(planId)}
+      />
+      <CreditsCard
+        planLeft={overview.data.plan.left} credits={overview.data.credits} creditedNow={creditedNow} onBuy={packId => buy.mutate(packId)} buying={buy.isPending} error={buy.isError ? buy.error.message : null} />
 
       <Card>
         <CardHeader>

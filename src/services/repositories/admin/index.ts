@@ -28,7 +28,10 @@ export async function getPlatformStats(since: Date, todayStart: Date) {
       prisma.tryOnJob.count({ where: { createdAt: { gte: todayStart } } }),
       prisma.tryOnJob.groupBy({ by: ['error'], where: { ...inWindow, status: 'FAILED' }, _count: { _all: true } }),
       prisma.$queryRaw<{ total: number }[]>`
-        SELECT COALESCE(SUM(-amount), 0)::float8 AS total FROM "CreditHistory" WHERE type = 'DEBIT' AND operation = 'TRYON' AND "createdAt" >= ${since}`,
+        SELECT (
+          (SELECT COALESCE(SUM(-amount), 0) FROM "CreditHistory" WHERE type = 'DEBIT' AND operation = 'TRYON' AND "createdAt" >= ${since})
+          + (SELECT COALESCE(SUM("paidFromPlan"), 0) FROM "TryOnJob" WHERE "chargedAt" >= ${since})
+        )::float8 AS total`,
       prisma.$queryRaw<{ type: string; sessions: number }[]>`
         SELECT "type", COUNT(DISTINCT "sessionId")::int AS sessions FROM "StorefrontEvent" WHERE "createdAt" >= ${since} GROUP BY "type"`,
       prisma.$queryRaw<{ test: boolean; charges: number; revenue: number }[]>`

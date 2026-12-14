@@ -14,13 +14,13 @@ embedded = true
 [webhooks]
 api_version = "2026-10"
 
-  # app/uninstalled and the purchase updates, plus the three privacy topics every App Store app must answer. Mirrae keeps
+  # app/uninstalled, the purchase and plan subscription updates, plus the three privacy topics every App Store app must answer. Mirrae keeps
   # no shopper personal data (the photo is deleted after the front view and events are anonymous), so the customer
   # topics are only acknowledged; shop/redact erases the shop. All of them go to the one route.
   [[webhooks.subscriptions]]
   uri = "https://mirrae.org/api/shopify/webhooks"
   compliance_topics = [ "customers/data_request", "customers/redact", "shop/redact" ]
-  topics = [ "app_purchases_one_time/update", "app/uninstalled" ]
+  topics = [ "app_purchases_one_time/update", "app_subscriptions/update", "app/uninstalled" ]
 
 [access_scopes]
 # None needed: the shop name and domain, billing and the app's own metafields work without any scope

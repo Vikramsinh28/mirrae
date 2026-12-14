@@ -269,6 +269,51 @@ describe('TryOnService.processJob', () => {
     expect(deleteObject).toHaveBeenCalledWith('private-bucket', personKey);
   });
 
+  test('a shop job is paid from the shop plan first, and only the rest from bought credits', async () => {
+    r.findTryOnJob.mockResolvedValue({ ...singleJob, shopId: 'shop-1' } as never);
+    r.payFromShopPlan.mockResolvedValue(0);
+
+    await TryOnService.processJob('job-1');
+
+    expect(r.payFromShopPlan).toHaveBeenCalledWith('job-1', 'shop-1', 1);
+    expect(credit.deductCredits).not.toHaveBeenCalled();
+  });
+
+  test('when the shop plan covers only part of a charge, the rest comes from bought credits', async () => {
+    r.findTryOnJob.mockResolvedValue({ ...singleJob, shopId: 'shop-1' } as never);
+    r.payFromShopPlan.mockResolvedValue(1);
+
+    await TryOnService.processJob('job-1');
+
+    expect(credit.deductCredits).toHaveBeenCalledWith(expect.objectContaining({ userId, amount: 1, objectId: 'job-1' }));
+  });
+
+  test('a passing plan charge failure is retried once', async () => {
+    r.findTryOnJob.mockResolvedValue({ ...singleJob, shopId: 'shop-1' } as never);
+    r.payFromShopPlan.mockRejectedValueOnce(new Error('connection reset')).mockResolvedValueOnce(0);
+
+    await TryOnService.processJob('job-1');
+
+    expect(r.payFromShopPlan).toHaveBeenCalledTimes(2);
+    expect(credit.deductCredits).not.toHaveBeenCalled();
+  });
+
+  test('a plan charge that keeps failing never throws and never falls back to bought credits', async () => {
+    r.findTryOnJob.mockResolvedValue({ ...singleJob, shopId: 'shop-1' } as never);
+    r.payFromShopPlan.mockRejectedValue(new Error('db down'));
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(TryOnService.processJob('job-1')).resolves.toBeUndefined();
+    expect(r.payFromShopPlan).toHaveBeenCalledTimes(2);
+    expect(credit.deductCredits).not.toHaveBeenCalled();
+  });
+
+  test('an account try-on (no shop) never touches a plan', async () => {
+    await TryOnService.processJob('job-1');
+
+    expect(r.payFromShopPlan).not.toHaveBeenCalled();
+  });
+
   test('does not charge twice when the charge was already claimed', async () => {
     r.claimJobCharge.mockResolvedValue(false);
     await TryOnService.processJob('job-1');

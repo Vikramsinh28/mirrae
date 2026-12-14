@@ -6,6 +6,7 @@ import { normalizeMyshopifyDomain } from '@/lib/shopify/shop-domain';
 import { verifyWebhookHmac } from '@/lib/shopify/webhook-hmac';
 import { ShopifyService } from '@/services/internal/shopify';
 import { ShopifyBillingService } from '@/services/internal/shopify-billing';
+import { ShopifyPlanService } from '@/services/internal/shopify-plans';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +44,7 @@ export async function POST(request: NextRequest) {
     if (topic === 'app/uninstalled') await ShopifyService.markUninstalled(shop);
     else if (topic === 'shop/redact') await ShopifyService.erase(shop);
     else if (topic === 'app_purchases_one_time/update') await handlePurchaseUpdate(shop, rawBody);
+    else if (topic === 'app_subscriptions/update') await handleSubscriptionUpdate(shop, rawBody);
     // Any other topic is acknowledged so Shopify does not keep retrying something we do not handle.
 
     return ok();
@@ -64,4 +66,17 @@ async function handlePurchaseUpdate(shop: string, rawBody: string): Promise<void
   if (typeof purchase?.admin_graphql_api_id !== 'string') return;
 
   await ShopifyBillingService.applyWebhook({ shop, gid: purchase.admin_graphql_api_id, status: purchase.status });
+}
+
+/** Same rules as a purchase update: trusted only after the signature check, ignored when not the expected shape. */
+async function handleSubscriptionUpdate(shop: string, rawBody: string): Promise<void> {
+  let subscription: { admin_graphql_api_id?: unknown; status?: unknown } | undefined;
+  try {
+    subscription = (JSON.parse(rawBody) as { app_subscription?: typeof subscription }).app_subscription;
+  } catch {
+    return;
+  }
+  if (typeof subscription?.admin_graphql_api_id !== 'string') return;
+
+  await ShopifyPlanService.applyWebhook({ shop, gid: subscription.admin_graphql_api_id, status: subscription.status });
 }

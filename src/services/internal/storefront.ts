@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { viewsForPlan } from '@/lib/shopify/plans';
 import { startOfUtcDay } from '@/lib/time';
 import { fetchProductImage, ProductImageError } from '@/lib/security/product-image';
 import { storefrontLimits } from '@/lib/storefront/limits';
@@ -161,7 +162,8 @@ export class StorefrontService {
       personImageKey: input.photoKey,
       productImageKey,
       consent: input.consent,
-      views: input.views,
+      // A Shopify shop's plan decides whether shoppers get the side and back views; other shops pay per view as asked
+      views: shop.platform === 'SHOPIFY' ? viewsForPlan(shop.plan, input.views) : input.views,
       storefront: { shopId: shop.id, sessionId: session.sessionId },
     });
     if (created.ok) return { ok: true, jobId: created.jobId };
