@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net';
 import { NextRequest, NextResponse } from 'next/server';
 
 /** HTTP plumbing shared by the anonymous storefront routes. */
@@ -46,10 +47,38 @@ export function requestOrigin(request: NextRequest): string {
   return `${protocol}://${host}`;
 }
 
-/** The first address in X-Forwarded-For (set by the reverse proxy), else X-Real-IP, else "unknown". */
+const IPV4_WRITTEN_AS_IPV6 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i;
+const IPV6_GROUPS = 8;
+const IPV6_NETWORK_GROUPS = 4;
+
+/** The /64 network of an IPv6 address. One subscriber usually holds a whole /64, so limiting single addresses stops nobody. */
+function ipv6Network(address: string): string {
+  const [head, tail] = address.split('%')[0].split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const skipped = tail === undefined ? 0 : Math.max(0, IPV6_GROUPS - left.length - right.length);
+  const groups = [...left, ...Array<string>(skipped).fill('0'), ...right];
+  const network = groups.slice(0, IPV6_NETWORK_GROUPS).map(group => Number.parseInt(group, 16).toString(16));
+  return `${network.join(':')}::/64`;
+}
+
+/**
+ * The address the rate limits count by: the LAST entry of X-Forwarded-For, which our own proxy (Cloud Run's front
+ * end) appends. Everything before it is whatever the caller chose to send, as is X-Real-IP, so neither is trusted.
+ * If a load balancer is ever put in front of the service it appends its own address last: change this then.
+ */
 export function clientIp(request: NextRequest): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || request.headers.get('x-real-ip')?.trim() || 'unknown';
+  const address = request.headers
+    .get('x-forwarded-for')
+    ?.split(',')
+    .map(entry => entry.trim())
+    .filter(Boolean)
+    .at(-1);
+  if (!address) return 'unknown';
+
+  const ipv4 = IPV4_WRITTEN_AS_IPV6.exec(address)?.[1];
+  if (ipv4) return ipv4;
+  return isIPv6(address) ? ipv6Network(address) : address;
 }
 
 /**

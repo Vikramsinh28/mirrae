@@ -4,6 +4,7 @@ import { viewsForPlan } from '@/lib/shopify/plans';
 import { startOfUtcDay } from '@/lib/time';
 import { fetchProductImage, ProductImageError } from '@/lib/security/product-image';
 import { storefrontLimits } from '@/lib/storefront/limits';
+import { siteNetworkOf } from '@/lib/storefront/network';
 import { signStorefrontToken, verifyStorefrontToken, type StorefrontSession } from '@/lib/storefront/token';
 import type { Shop, StorefrontEventType } from '@/lib/prisma/generated/client';
 import { parseStoreConfig } from '@/lib/store/config';
@@ -26,6 +27,11 @@ import { prepareTryOnImage } from './tryon-image';
  */
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+
+// A shopper uploads once per try-on and sometimes retakes the photo, so checks allowed are a few times the
+// try-on cap. The floor is high because a check is cheap and running out closes the store to every shopper.
+const PHOTO_CHECKS_PER_CAPPED_TRYON = 3;
+const MIN_PHOTO_CHECKS_PER_DAY = 200;
 
 export type StorefrontFailure =
   | 'UNKNOWN_SHOP'
@@ -75,6 +81,33 @@ function rateLimited(...checks: ReturnType<typeof storefrontLimits.sessionByIp.c
   return blocked ? { ok: false, reason: 'RATE_LIMITED', retryAfterMs: blocked.retryAfterMs } : null;
 }
 
+/**
+ * Runs the per-address checks inside the limit for the whole network. A full network is refused before they run,
+ * so it adds no keys to their tables. A request they refuse is not counted against the network, so one address
+ * cannot shut out its neighbours.
+ */
+function withinNetwork(
+  limiter: typeof storefrontLimits.sessionByNetwork,
+  ip: string,
+  addressChecks: () => Rejected<'RATE_LIMITED'> | null
+): Rejected<'RATE_LIMITED'> | null {
+  const network = siteNetworkOf(ip);
+  if (!network) return addressChecks();
+  return rateLimited(limiter.peek(network)) ?? addressChecks() ?? rateLimited(limiter.check(network));
+}
+
+/** Takes one paid photo check from the caller's share of the store's day, then from the store's own allowance. */
+function takePhotoCheck(shop: Shop, ip: string): boolean {
+  const caller = siteNetworkOf(ip) ?? ip;
+  if (!storefrontLimits.photoChecksByShopAddress.check(`${shop.id}|${caller}`).allowed) return false;
+
+  const allowed = Math.max(MIN_PHOTO_CHECKS_PER_DAY, shop.dailyTryOnCap * PHOTO_CHECKS_PER_CAPPED_TRYON);
+  if (storefrontLimits.photoChecksByShop.check(shop.id, allowed).allowed) return true;
+
+  console.warn(`Storefront photo checks are used up for shop ${shop.id} (limit ${allowed} a day)`);
+  return false;
+}
+
 async function authorize(token: string, origin: string): Promise<Authorized> {
   const session = verifyStorefrontToken(token);
   if (!session) return { ok: false, reason: 'INVALID_TOKEN' };
@@ -91,7 +124,9 @@ export class StorefrontService {
   static async openSession(input: { publicKey: string; origin: string; ip: string }): Promise<
     { ok: true; token: string; shopName: string } | Rejected<StorefrontFailure>
   > {
-    const limited = rateLimited(storefrontLimits.sessionByIp.check(input.ip));
+    const limited = withinNetwork(storefrontLimits.sessionByNetwork, input.ip, () =>
+      rateLimited(storefrontLimits.sessionByIp.check(input.ip))
+    );
     if (limited) return limited;
 
     const shop = await shopRepo.findShopByPublicKey(input.publicKey);
@@ -109,16 +144,15 @@ export class StorefrontService {
    */
   static async uploadPhoto(input: { token: string; origin: string; ip: string; bytes: Uint8Array }): Promise<
     | { ok: true; photoKey: string; sizeGuess?: string }
-    | { ok: false; reason: 'INVALID_PHOTO' }
+    | { ok: false; reason: 'INVALID_PHOTO' | 'DAILY_CAP_REACHED' }
     | { ok: false; reason: 'PHOTO_PROBLEM'; problem: PhotoProblem; message: string }
     | Rejected<StorefrontFailure>
   > {
     const auth = await authorize(input.token, input.origin);
     if (!auth.ok) return auth;
 
-    const limited = rateLimited(
-      storefrontLimits.photoBySession.check(auth.session.sessionId),
-      storefrontLimits.photoByIp.check(input.ip)
+    const limited = withinNetwork(storefrontLimits.photoByNetwork, input.ip, () =>
+      rateLimited(storefrontLimits.photoBySession.check(auth.session.sessionId), storefrontLimits.photoByIp.check(input.ip))
     );
     if (limited) return limited;
 
@@ -132,6 +166,8 @@ export class StorefrontService {
     } catch {
       return { ok: false, reason: 'INVALID_PHOTO' };
     }
+
+    if (!takePhotoCheck(auth.shop, input.ip)) return { ok: false, reason: 'DAILY_CAP_REACHED' };
 
     // Only a hosted store with a size chart asks for a suggestion; it runs beside the check, not after it.
     const chart = auth.shop.platform === 'HOSTED' ? parseStoreConfig(auth.shop.storefrontConfig).sizeChart : null;
@@ -169,9 +205,8 @@ export class StorefrontService {
     if (!auth.ok) return auth;
     const { shop, session } = auth;
 
-    const limited = rateLimited(
-      storefrontLimits.tryOnBySession.check(session.sessionId),
-      storefrontLimits.tryOnByIp.check(input.ip)
+    const limited = withinNetwork(storefrontLimits.tryOnByNetwork, input.ip, () =>
+      rateLimited(storefrontLimits.tryOnBySession.check(session.sessionId), storefrontLimits.tryOnByIp.check(input.ip))
     );
     if (limited) return limited;
 

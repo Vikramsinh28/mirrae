@@ -17,7 +17,8 @@ jest.mock('@/lib/security/product-image', () => ({
   ProductImageError: class extends Error {},
 }));
 jest.mock('@/lib/storefront/limits', () => {
-  const allow = () => ({ check: jest.fn().mockReturnValue({ allowed: true, remaining: 1, retryAfterMs: 0 }), size: () => 0 });
+  const open = { allowed: true, remaining: 1, retryAfterMs: 0 };
+  const allow = () => ({ check: jest.fn().mockReturnValue(open), peek: jest.fn().mockReturnValue(open), size: () => 0 });
   return {
     storefrontLimits: {
       sessionByIp: allow(),
@@ -26,6 +27,11 @@ jest.mock('@/lib/storefront/limits', () => {
       tryOnBySession: allow(),
       tryOnByIp: allow(),
       eventBySession: allow(),
+      sessionByNetwork: allow(),
+      photoByNetwork: allow(),
+      tryOnByNetwork: allow(),
+      photoChecksByShop: allow(),
+      photoChecksByShopAddress: allow(),
     },
   };
 });
@@ -44,7 +50,7 @@ jest.mock('./tryon-image', () => ({
 const events = eventRepo as jest.Mocked<typeof eventRepo>;
 const shops = shopRepo as jest.Mocked<typeof shopRepo>;
 const tryOn = TryOnService as jest.Mocked<typeof TryOnService>;
-const limits = storefrontLimits as unknown as Record<string, { check: jest.Mock }>;
+const limits = storefrontLimits as unknown as Record<string, { check: jest.Mock; peek: jest.Mock }>;
 
 const ORIGIN = 'https://www.example.com';
 const IP = '203.0.113.9';
@@ -72,7 +78,10 @@ describe('StorefrontService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.STOREFRONT_TOKEN_SECRET = 'test-storefront-secret-with-enough-length-0123456789';
-    Object.values(limits).forEach(limiter => limiter.check.mockReturnValue({ allowed: true, remaining: 1, retryAfterMs: 0 }));
+    Object.values(limits).forEach(limiter => {
+      limiter.check.mockReturnValue({ allowed: true, remaining: 1, retryAfterMs: 0 });
+      limiter.peek.mockReturnValue({ allowed: true, remaining: 1, retryAfterMs: 0 });
+    });
     shops.findShopByPublicKey.mockResolvedValue(shop as never);
     shops.findShopById.mockResolvedValue(shop as never);
     shops.countShopJobsSince.mockResolvedValue(0);
@@ -192,8 +201,125 @@ describe('StorefrontService', () => {
     });
   });
 
+  describe('limits for a whole IPv6 network', () => {
+    const ip = '2001:db8:abcd:12::/64';
+    const network = '2001:db8:abcd::/48';
+    const blocked = { allowed: false, remaining: 0, retryAfterMs: 1000 };
+
+    test.each([
+      ['openSession', 'sessionByNetwork', 'sessionByIp', async () => StorefrontService.openSession({ publicKey: shop.publicKey, origin: ORIGIN, ip })],
+      [
+        'uploadPhoto',
+        'photoByNetwork',
+        'photoByIp',
+        async (token: string) => StorefrontService.uploadPhoto({ token, origin: ORIGIN, ip, bytes: new Uint8Array([1]) }),
+      ],
+      [
+        'startTryOn',
+        'tryOnByNetwork',
+        'tryOnByIp',
+        async (token: string) =>
+          StorefrontService.startTryOn({ token, origin: ORIGIN, ip, photoKey: 'k', productImageUrl: 'https://cdn.shopify.com/a.png', views: 'single', consent: true }),
+      ],
+    ])('%s: a refused network never gets an entry in the per-address table', async (_name, networkLimit, addressLimit, call) => {
+      const { token } = await open();
+      limits[addressLimit].check.mockClear();
+      limits[networkLimit].check.mockClear();
+      limits[networkLimit].peek.mockReturnValue(blocked);
+
+      await expect(call(token)).resolves.toMatchObject({ ok: false, reason: 'RATE_LIMITED', retryAfterMs: 1000 });
+
+      expect(limits[networkLimit].peek).toHaveBeenCalledWith(network);
+      expect(limits[networkLimit].check).not.toHaveBeenCalled();
+      expect(limits[addressLimit].check).not.toHaveBeenCalled();
+    });
+
+    test('a request its own address limit refuses does not count against the network it shares', async () => {
+      limits.sessionByIp.check.mockReturnValue(blocked);
+
+      await expect(StorefrontService.openSession({ publicKey: shop.publicKey, origin: ORIGIN, ip })).resolves.toMatchObject({
+        reason: 'RATE_LIMITED',
+      });
+
+      expect(limits.sessionByNetwork.check).not.toHaveBeenCalled();
+    });
+
+    test('an allowed request counts against its network', async () => {
+      await StorefrontService.openSession({ publicKey: shop.publicKey, origin: ORIGIN, ip });
+
+      expect(limits.sessionByNetwork.check).toHaveBeenCalledWith(network);
+    });
+
+    test('an IPv4 address has no network limit', async () => {
+      await open();
+
+      expect(limits.sessionByNetwork.check).not.toHaveBeenCalled();
+      expect(limits.sessionByIp.check).toHaveBeenCalledWith(IP);
+    });
+  });
+
   describe('uploadPhoto', () => {
     const bytes = new Uint8Array([1, 2, 3]);
+
+    test.each([
+      [200, 600],
+      [100, 300],
+      [50, 200],
+      [1, 200],
+    ])('a store with a daily try-on cap of %i may have %i photos checked a day', async (dailyTryOnCap, allowed) => {
+      shops.findShopByPublicKey.mockResolvedValue({ ...shop, dailyTryOnCap } as never);
+      shops.findShopById.mockResolvedValue({ ...shop, dailyTryOnCap } as never);
+      const { token } = await open();
+
+      await StorefrontService.uploadPhoto({ token, origin: ORIGIN, ip: IP, bytes });
+
+      expect(limits.photoChecksByShop.check).toHaveBeenCalledWith(shop.id, allowed);
+    });
+
+    test('a store past its daily photo checks costs nothing more: no AI check, nothing stored', async () => {
+      const { token } = await open();
+      limits.photoChecksByShop.check.mockReturnValue({ allowed: false, remaining: 0, retryAfterMs: 1000 });
+
+      await expect(StorefrontService.uploadPhoto({ token, origin: ORIGIN, ip: IP, bytes })).resolves.toMatchObject({
+        ok: false,
+        reason: 'DAILY_CAP_REACHED',
+      });
+      expect(findPersonProblem).not.toHaveBeenCalled();
+      expect(guessSize).not.toHaveBeenCalled();
+      expect(putObject).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      [IP, IP],
+      ['2001:db8:abcd:12::/64', '2001:db8:abcd::/48'],
+    ])("counts photo checks of one caller (%s) against its own share of the store's allowance", async (ip, caller) => {
+      const { token } = await open();
+
+      await StorefrontService.uploadPhoto({ token, origin: ORIGIN, ip, bytes });
+
+      expect(limits.photoChecksByShopAddress.check).toHaveBeenCalledWith(`${shop.id}|${caller}`);
+    });
+
+    test("one caller past its share is refused without using up the store's allowance", async () => {
+      const { token } = await open();
+      limits.photoChecksByShopAddress.check.mockReturnValue({ allowed: false, remaining: 0, retryAfterMs: 1000 });
+
+      await expect(StorefrontService.uploadPhoto({ token, origin: ORIGIN, ip: IP, bytes })).resolves.toEqual({
+        ok: false,
+        reason: 'DAILY_CAP_REACHED',
+      });
+      expect(limits.photoChecksByShop.check).not.toHaveBeenCalled();
+      expect(findPersonProblem).not.toHaveBeenCalled();
+    });
+
+    test("a file that is not a picture does not use up the store's photo checks", async () => {
+      const { token } = await open();
+      (prepareTryOnImage as jest.Mock).mockRejectedValue(new Error('not an image'));
+
+      await StorefrontService.uploadPhoto({ token, origin: ORIGIN, ip: IP, bytes });
+
+      expect(limits.photoChecksByShop.check).not.toHaveBeenCalled();
+    });
 
     test('stores the cleaned photo under this shop and session and returns its key', async () => {
       const { token } = await open();
@@ -347,6 +473,7 @@ describe('StorefrontService', () => {
 
     test.each([
       ['INSUFFICIENT_CREDITS', 'INSUFFICIENT_CREDITS'],
+      ['DAILY_CAP_REACHED', 'DAILY_CAP_REACHED'],
       ['CONSENT_REQUIRED', 'CONSENT_REQUIRED'],
       ['INVALID_KEY', 'INVALID_PHOTO'],
     ])('maps the service result %s to %s', async (serviceReason, expected) => {
