@@ -10,11 +10,35 @@ export interface EmbeddedShop {
   status: 'ACTIVE' | 'PAUSED' | 'SUSPENDED' | 'UNINSTALLED';
 }
 
+export type PlanId = 'FREE' | 'STARTER' | 'GROWTH' | 'PRO';
+
+export interface PlanOption {
+  id: PlanId;
+  name: string;
+  priceUsd: number;
+  monthlyCredits: number;
+  multiView: boolean;
+}
+
+export interface PlanSummary {
+  plan: PlanId;
+  allowance: number;
+  used: number;
+  left: number;
+  renewsAt: string;
+  multiView: boolean;
+  plans: PlanOption[];
+}
+
 export interface ShopifyOverview {
   shop: EmbeddedShop;
   credits: number;
+  plan: PlanSummary;
   usage: ShopUsage;
 }
+
+/** A paid plan answers with Shopify's approval page; FREE answers with the plan the shop is on now. */
+export type PlanChange = { confirmationUrl: string } | { plan: PlanId };
 
 export type GetSessionToken = () => Promise<string>;
 
@@ -38,8 +62,12 @@ export const shopifyAdminApi = {
   purchase: (getToken: GetSessionToken, packId: string) =>
     call<{ confirmationUrl: string }>(getToken, '/api/shopify/billing/purchase', { method: 'POST', body: JSON.stringify({ packId }) }),
 
-  /** Adds the credits for purchases approved since the last visit; returns how many were added now. */
-  syncPurchases: (getToken: GetSessionToken) => call<{ credited: number }>(getToken, '/api/shopify/billing/sync', { method: 'POST' }),
+  /** Settles purchases and plan changes approved since the last visit; returns the credits added now and the plan. */
+  syncPurchases: (getToken: GetSessionToken) => call<{ credited: number; plan: PlanId }>(getToken, '/api/shopify/billing/sync', { method: 'POST' }),
+
+  /** Changes the monthly plan: a paid plan returns Shopify's approval page, FREE cancels the running plan. */
+  changePlan: (getToken: GetSessionToken, planId: PlanId) =>
+    call<PlanChange>(getToken, '/api/shopify/billing/plan', { method: 'POST', body: JSON.stringify({ planId }) }),
 
   setLive: (getToken: GetSessionToken, status: 'ACTIVE' | 'PAUSED') =>
     call<{ shop: EmbeddedShop }>(getToken, '/api/shopify/shop', { method: 'PATCH', body: JSON.stringify({ status }) }),

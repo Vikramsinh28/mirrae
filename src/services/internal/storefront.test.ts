@@ -291,6 +291,28 @@ describe('StorefrontService', () => {
       });
     });
 
+    test('a Shopify shop on the free plan gets the front view only, even when multi-view is asked for', async () => {
+      const freeShopify = { ...shop, platform: 'SHOPIFY', plan: 'FREE' };
+      shops.findShopByPublicKey.mockResolvedValue(freeShopify as never);
+      shops.findShopById.mockResolvedValue(freeShopify as never);
+      const { token } = await open();
+
+      await StorefrontService.startTryOn(request(token));
+
+      expect(tryOn.createJob).toHaveBeenCalledWith(expect.objectContaining({ views: 'single' }));
+    });
+
+    test('a Shopify shop on a paid plan gets the views it asked for', async () => {
+      const paidShopify = { ...shop, platform: 'SHOPIFY', plan: 'STARTER' };
+      shops.findShopByPublicKey.mockResolvedValue(paidShopify as never);
+      shops.findShopById.mockResolvedValue(paidShopify as never);
+      const { token } = await open();
+
+      await StorefrontService.startTryOn(request(token));
+
+      expect(tryOn.createJob).toHaveBeenCalledWith(expect.objectContaining({ views: 'multi' }));
+    });
+
     test('stops at the shop daily cap without touching the product url or creating a job', async () => {
       const { token } = await open();
       shops.countShopJobsSince.mockResolvedValue(200);
@@ -416,6 +438,17 @@ describe('StorefrontService', () => {
 
       expect(result).toEqual({ ok: true, photoKey: expect.any(String) });
       expect(guessSize).not.toHaveBeenCalled();
+    });
+
+    test('the store setting is not cut down by the Shopify plan field every shop has', async () => {
+      const multi = { ...hosted, plan: 'FREE', storefrontConfig: { views: 'multi' } };
+      shops.findShopByPublicKey.mockResolvedValue(multi as never);
+      shops.findShopById.mockResolvedValue(multi as never);
+      (storeRepo.findVisibleProduct as jest.Mock).mockResolvedValue({ imageKey: 'catalog/a' });
+
+      await start({ productId: 'p1' });
+
+      expect(tryOn.createJob).toHaveBeenCalledWith(expect.objectContaining({ views: 'multi' }));
     });
 
     test('a visitor cannot ask for more views than the merchant chose to pay for', async () => {

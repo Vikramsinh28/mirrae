@@ -56,12 +56,16 @@ export async function getShopUsage(shopId: string, since: Date) {
   const [byStatus, byError, spent, recent] = await Promise.all([
     prisma.tryOnJob.groupBy({ by: ['status'], where: inWindow, _count: { _all: true } }),
     prisma.tryOnJob.groupBy({ by: ['error'], where: { ...inWindow, status: 'FAILED' }, _count: { _all: true } }),
-    // The credits actually charged for this shop's try-ons: the history rows reference the job id
+    // The credits actually charged for this shop's try-ons: bought credits (history rows reference the job id) plus
+    // the part paid from the shop's plan allowance (kept on the job)
     prisma.$queryRaw<{ total: number }[]>`
-      SELECT COALESCE(SUM(-ch.amount), 0)::float8 AS total
-      FROM "CreditHistory" ch
-      JOIN "TryOnJob" j ON j.id::text = ch."objectId"
-      WHERE j."shopId" = ${shopId}::uuid AND j."createdAt" >= ${since} AND ch.type = 'DEBIT'`,
+      SELECT (
+        (SELECT COALESCE(SUM(-ch.amount), 0)
+         FROM "CreditHistory" ch
+         JOIN "TryOnJob" j ON j.id::text = ch."objectId"
+         WHERE j."shopId" = ${shopId}::uuid AND j."createdAt" >= ${since} AND ch.type = 'DEBIT')
+        + (SELECT COALESCE(SUM(j."paidFromPlan"), 0) FROM "TryOnJob" j WHERE j."shopId" = ${shopId}::uuid AND j."createdAt" >= ${since})
+      )::float8 AS total`,
     prisma.tryOnJob.findMany({
       where: { shopId },
       orderBy: { createdAt: 'desc' },

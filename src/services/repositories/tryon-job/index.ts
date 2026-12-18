@@ -1,5 +1,41 @@
 import { creditsForViewCount, RESERVATION_WINDOW_MS } from '@/lib/constants/tryon';
 import { prisma } from '@/lib/prisma';
+import { allowanceLeft, currentUsage, splitCharge } from '@/lib/shopify/plans';
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+const planFields = { platform: true, plan: true, planPeriodStart: true, planCreditsUsed: true } as const;
+
+/** Credits left in a shop's plan allowance right now. Only Shopify shops have plans; any other shop has none. */
+async function shopAllowanceLeft(tx: Tx, shopId: string, now: Date): Promise<number> {
+  const shop = await tx.shop.findUnique({ where: { id: shopId }, select: planFields });
+  if (!shop || shop.platform !== 'SHOPIFY') return 0;
+
+  return allowanceLeft(currentUsage({ plan: shop.plan, periodStart: shop.planPeriodStart, creditsUsed: shop.planCreditsUsed }, now));
+}
+
+/**
+ * Pays as much of a claimed job's charge as the shop's plan allowance covers, and returns the part still to be paid
+ * from bought credits. The shop row is locked first, so two charges at once cannot both spend the same allowance.
+ * Call it only after `claimJobCharge` succeeded for the job, so it runs once per job.
+ */
+export const payFromShopPlan = (jobId: string, shopId: string, amount: number, now: Date = new Date()): Promise<number> =>
+  prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Shop" WHERE id = ${shopId}::uuid FOR UPDATE`;
+
+    const shop = await tx.shop.findUnique({ where: { id: shopId }, select: planFields });
+    if (!shop || shop.platform !== 'SHOPIFY') return amount;
+
+    const usage = currentUsage({ plan: shop.plan, periodStart: shop.planPeriodStart, creditsUsed: shop.planCreditsUsed }, now);
+    const { fromPlan, fromCredits } = splitCharge(amount, allowanceLeft(usage));
+
+    await tx.shop.update({
+      where: { id: shopId },
+      data: { planPeriodStart: usage.periodStart, planCreditsUsed: usage.creditsUsed + fromPlan },
+    });
+    if (fromPlan > 0) await tx.tryOnJob.update({ where: { id: jobId }, data: { paidFromPlan: fromPlan } });
+    return fromCredits;
+  });
 
 export interface NewTryOnJob {
   userId: number;
@@ -42,8 +78,9 @@ export const createTryOnJobIfAffordable = (
       _count: { _all: true },
     });
     const held = holding.reduce((sum, group) => sum + group._count._all * creditsForViewCount(group.viewCount), 0);
+    const planLeft = data.shopId ? await shopAllowanceLeft(tx, data.shopId, new Date()) : 0;
 
-    if (user.credits - held < creditsNeeded) return { ok: false as const };
+    if (user.credits + planLeft - held < creditsNeeded) return { ok: false as const };
 
     const job = await tx.tryOnJob.create({ data });
     return { ok: true as const, job: { id: job.id } };

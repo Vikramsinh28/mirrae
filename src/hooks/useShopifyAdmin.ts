@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadAppBridge } from '@/lib/shopify/app-bridge';
-import { shopifyAdminApi } from '@/services/api/shopify-admin';
+import { shopifyAdminApi, type PlanId } from '@/services/api/shopify-admin';
 
 const overviewKey = (days: number) => ['shopifyOverview', days];
 
@@ -46,20 +46,19 @@ export function useShopifyAdmin(apiKey: string, days: number) {
   const [creditedNow, setCreditedNow] = useState(0);
   const synced = useRef(false);
   const shopLoaded = overview.isSuccess;
+  const loadedPlan = overview.data?.plan.plan;
   useEffect(() => {
     if (!getToken || !shopLoaded || synced.current) return;
     synced.current = true;
     void shopifyAdminApi
       .syncPurchases(getToken)
-      .then(({ credited }) => {
-        if (credited > 0) {
-          setCreditedNow(credited);
-          void queryClient.invalidateQueries({ queryKey: ['shopifyOverview'] });
-        }
+      .then(({ credited, plan }) => {
+        if (credited > 0) setCreditedNow(credited);
+        if (credited > 0 || plan !== loadedPlan) void queryClient.invalidateQueries({ queryKey: ['shopifyOverview'] });
       })
       // The sync is a courtesy on page load: the shop still works and the next visit tries again.
       .catch(() => undefined);
-  }, [getToken, shopLoaded, queryClient]);
+  }, [getToken, shopLoaded, loadedPlan, queryClient]);
 
   // Opens Shopify's approval page in the top window (it cannot load inside this frame).
   const buy = useMutation({
@@ -67,5 +66,14 @@ export function useShopifyAdmin(apiKey: string, days: number) {
     onSuccess: ({ confirmationUrl }) => window.open(confirmationUrl, '_top'),
   });
 
-  return { bridge, overview, setLive, buy, creditedNow, embedded };
+  // A paid plan goes to Shopify's approval page; going back to Free takes effect at once.
+  const changePlan = useMutation({
+    mutationFn: (planId: PlanId) => shopifyAdminApi.changePlan(getToken as () => Promise<string>, planId),
+    onSuccess: change => {
+      if ('confirmationUrl' in change) window.open(change.confirmationUrl, '_top');
+      else void queryClient.invalidateQueries({ queryKey: ['shopifyOverview'] });
+    },
+  });
+
+  return { bridge, overview, setLive, buy, changePlan, creditedNow, embedded };
 }

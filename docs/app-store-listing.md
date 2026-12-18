@@ -25,7 +25,7 @@ Written 2026-11-22. Every claim below is something the app does today (checked a
 
 **Search terms:** virtual try on, fitting room, try on clothes, AI try on, clothing preview, apparel.
 
-**Pricing section:** Free to install. You pay for finished try-ons with credit packs bought through Shopify Billing. A front-view try-on uses 1 credit; front, side and back uses 2. A failed try-on is not charged. Packs: 50 credits for $9, 200 for $34, 1,000 for $149 (prices as set in `src/lib/shopify/billing.ts`). New stores start with 5 free credits.
+**Pricing section (plans since 2026-12-14, `src/lib/shopify/plans.ts`):** Free: 15 credits every 30 days, front view only. Starter $19/month: 150 credits, front, side and back views. Growth $39/month: 300 credits. Pro $99/month: 750 credits. A front-view try-on uses 1 credit; front, side and back uses 2; a failed try-on is not charged. Extra credit packs for any plan: 50 for $9, 200 for $34, 1,000 for $149 (never expire; used after the plan's monthly credits). New stores also get 5 free credits once.
 
 **Support:** connect@mirrae.org. Shopify recommends listing a phone number as well: **decide which number to publish** (not decided).
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { viewsForPlan } from '@/lib/shopify/plans';
 import { startOfUtcDay } from '@/lib/time';
 import { fetchProductImage, ProductImageError } from '@/lib/security/product-image';
 import { storefrontLimits } from '@/lib/storefront/limits';
@@ -193,8 +194,14 @@ export class StorefrontService {
       personImageKey: input.photoKey,
       productImageKey,
       consent: input.consent,
-      // On a hosted store the merchant's setting decides what they pay for, whatever the visitor's request says.
-      views: shop.platform === 'HOSTED' ? parseStoreConfig(shop.storefrontConfig).views : input.views,
+      // A hosted store's own setting and a Shopify shop's plan decide how many views are paid for, whatever the
+      // visitor's request says; other shops pay per view as asked.
+      views:
+        shop.platform === 'HOSTED'
+          ? parseStoreConfig(shop.storefrontConfig).views
+          : shop.platform === 'SHOPIFY'
+            ? viewsForPlan(shop.plan, input.views)
+            : input.views,
       storefront: { shopId: shop.id, sessionId: session.sessionId },
     });
     if (created.ok) return { ok: true, jobId: created.jobId };

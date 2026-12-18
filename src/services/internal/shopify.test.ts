@@ -20,7 +20,18 @@ const profileMock = fetchShopProfile as jest.Mock;
 const SHOP = 'my-store.myshopify.com';
 const CONFIG = { clientId: 'id', clientSecret: 'secret' };
 const input = { shop: SHOP, sessionToken: 'jwt', config: CONFIG };
-const row = { id: 'shop-1', publicKey: 'pk_live_old', domain: SHOP, name: 'My Store', status: 'ACTIVE', ownerId: 9 };
+const row = {
+  id: 'shop-1',
+  publicKey: 'pk_live_old',
+  domain: SHOP,
+  name: 'My Store',
+  status: 'ACTIVE',
+  ownerId: 9,
+  plan: 'FREE',
+  // A period that started a moment ago, so the summary below does not depend on the test's clock
+  planPeriodStart: new Date(Date.now() - 1000),
+  planCreditsUsed: 4,
+};
 const profile = { name: 'My Store', contactEmail: 'owner@example.com', primaryOrigin: 'https://www.example.com' };
 
 describe('ShopifyService.ensureInstalled', () => {
@@ -158,7 +169,12 @@ describe('ShopifyService.overview', () => {
 
     expect(result).toEqual({
       ok: true,
-      overview: { shop: { id: 'shop-1', publicKey: 'pk_live_old', domain: SHOP, name: 'My Store', status: 'ACTIVE' }, credits: 12.5, usage },
+      overview: {
+        shop: { id: 'shop-1', publicKey: 'pk_live_old', domain: SHOP, name: 'My Store', status: 'ACTIVE' },
+        credits: 12.5,
+        plan: expect.objectContaining({ plan: 'FREE', allowance: 15, used: 4, left: 11, multiView: false }),
+        usage,
+      },
     });
     expect(CreditService.getUserCredits).toHaveBeenCalledWith(9);
     expect(ShopService.usage).toHaveBeenCalledWith(9, 'shop-1', 30);
