@@ -11,11 +11,24 @@ export interface Strings {
   buttonLabel: string;
   title: string;
   consent: string;
+  /** Used instead on stores where the photo is kept in the tab for the next item. */
+  consentForStore: string;
   tips: string;
   choosePhoto: string;
   changePhoto: string;
   checkingPhoto: string;
   photoReady: string;
+  /** Said before the photo is chosen, on stores that suggest a size from it. */
+  sizeNotice: string;
+  /** Contains {size}. */
+  sizeGuess: string;
+  sizeGuessHint: string;
+  /** Contains {size}. */
+  yourSize: string;
+  pickSize: string;
+  pickSizeFirst: string;
+  /** Contains {size}. */
+  sizeSoldOut: string;
   tryIt: string;
   working: string;
   sideBackLoading: string;
@@ -53,11 +66,19 @@ export const STRINGS: Record<Locale, Strings> = {
     buttonLabel: 'Try it on',
     title: 'Try it on',
     consent: 'I agree to my photo being used for this try-on only. It is deleted after the result is ready.',
+    consentForStore: 'I agree to my photo being used to try on the items I pick here. It stays in this tab and is deleted from the server after each result.',
     tips: 'Use a photo of yourself standing straight, facing the camera, with your whole body in view.',
     choosePhoto: 'Choose a photo',
     changePhoto: 'Choose another photo',
     checkingPhoto: 'Checking your photo…',
     photoReady: 'Your photo looks good',
+    sizeNotice: 'We will also suggest a size from your photo.',
+    sizeGuess: 'Your size may be {size}',
+    sizeGuessHint: 'A rough guess from your photo. For a better answer use “Find my size” on the store.',
+    yourSize: 'Your size: {size}',
+    pickSize: 'Pick your size',
+    pickSizeFirst: 'Pick a size first',
+    sizeSoldOut: 'Size {size} is sold out for this one',
     tryIt: 'See it on me',
     working: 'Creating your look… this takes about half a minute.',
     sideBackLoading: 'Your front view is ready. Loading the side and back views…',
@@ -91,11 +112,19 @@ export const STRINGS: Record<Locale, Strings> = {
     buttonLabel: 'खुद पर आज़माएँ',
     title: 'खुद पर आज़माएँ',
     consent: 'मैं सहमत हूँ कि मेरी फ़ोटो सिर्फ़ इस ट्राई-ऑन के लिए इस्तेमाल होगी और नतीजा तैयार होने के बाद हटा दी जाएगी।',
+    consentForStore: 'मैं सहमत हूँ कि यहाँ मेरे चुने हुए कपड़ों के ट्राई-ऑन के लिए मेरी फ़ोटो इस्तेमाल हो। फ़ोटो इसी टैब में रहती है और हर नतीजे के बाद सर्वर से हटा दी जाती है।',
     tips: 'अपनी ऐसी फ़ोटो चुनें जिसमें आप सीधे खड़े हों, कैमरे की तरफ़ देख रहे हों और पूरा शरीर दिख रहा हो।',
     choosePhoto: 'फ़ोटो चुनें',
     changePhoto: 'दूसरी फ़ोटो चुनें',
     checkingPhoto: 'आपकी फ़ोटो जाँची जा रही है…',
     photoReady: 'फ़ोटो ठीक है',
+    sizeNotice: 'आपकी फ़ोटो से हम साइज़ भी सुझाएँगे।',
+    sizeGuess: 'आपका साइज़ शायद {size} है',
+    sizeGuessHint: 'यह फ़ोटो से लगाया गया अंदाज़ा है। बेहतर जवाब के लिए स्टोर पर “Find my size” इस्तेमाल करें।',
+    yourSize: 'आपका साइज़: {size}',
+    pickSize: 'अपना साइज़ चुनें',
+    pickSizeFirst: 'पहले साइज़ चुनें',
+    sizeSoldOut: 'इसमें {size} साइज़ खत्म हो गया है',
     tryIt: 'मुझ पर दिखाएँ',
     working: 'आपका लुक बन रहा है… इसमें करीब आधा मिनट लगता है।',
     sideBackLoading: 'सामने का व्यू तैयार है। साइड और पीछे के व्यू आ रहे हैं…',
@@ -129,11 +158,19 @@ export const STRINGS: Record<Locale, Strings> = {
     buttonLabel: 'جرّبها عليك',
     title: 'جرّبها عليك',
     consent: 'أوافق على استخدام صورتي لهذه التجربة فقط، وسيتم حذفها بعد ظهور النتيجة.',
+    consentForStore: 'أوافق على استخدام صورتي لتجربة القطع التي أختارها هنا. تبقى الصورة في علامة التبويب هذه وتُحذف من الخادم بعد كل نتيجة.',
     tips: 'اختر صورة لك وأنت واقف وتنظر إلى الكاميرا ويظهر جسمك كاملاً.',
     choosePhoto: 'اختر صورة',
     changePhoto: 'اختر صورة أخرى',
     checkingPhoto: 'جارٍ فحص صورتك…',
     photoReady: 'الصورة مناسبة',
+    sizeNotice: 'سنقترح عليك أيضًا مقاسًا من صورتك.',
+    sizeGuess: 'قد يكون مقاسك {size}',
+    sizeGuessHint: 'هذا تخمين تقريبي من صورتك. للحصول على نتيجة أدق استخدم “Find my size” في المتجر.',
+    yourSize: 'مقاسك: {size}',
+    pickSize: 'اختر مقاسك',
+    pickSizeFirst: 'اختر المقاس أولاً',
+    sizeSoldOut: 'المقاس {size} نفد من هذه القطعة',
     tryIt: 'أرني عليّ',
     working: 'جارٍ إنشاء إطلالتك… يستغرق ذلك نحو نصف دقيقة.',
     sideBackLoading: 'العرض الأمامي جاهز. جارٍ تحميل العرض الجانبي والخلفي…',

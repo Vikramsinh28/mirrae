@@ -34,7 +34,8 @@ export function useCreateShop() {
 export function useUpdateShop(id: string) {
   return useApiMutation({
     mutationFn: (params: UpdateShopParams) => shopsApi.update(id, params),
-    invalidateQueries: [shopsKey, shopKey(id)],
+    // A hosted store's editor shows the shop name too.
+    invalidateQueries: [shopsKey, shopKey(id), ['store', id]],
     successMessage: 'Saved',
   });
 }

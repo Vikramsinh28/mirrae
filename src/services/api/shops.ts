@@ -6,7 +6,7 @@ export type ShopStatus = 'ACTIVE' | 'PAUSED' | 'SUSPENDED' | 'UNINSTALLED';
 export interface Shop {
   id: string;
   name: string;
-  platform: 'WEB' | 'SHOPIFY' | 'WOOCOMMERCE' | 'API';
+  platform: 'WEB' | 'SHOPIFY' | 'WOOCOMMERCE' | 'API' | 'HOSTED';
   domain: string;
   publicKey: string;
   allowedOrigins: string[];

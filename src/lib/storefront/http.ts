@@ -37,7 +37,13 @@ const FAILURES: Record<string, { status: number; message: string }> = {
 export function requestOrigin(request: NextRequest): string {
   const origin = request.headers.get('origin');
   if (origin) return origin;
-  return request.headers.get('sec-fetch-site') === 'same-origin' ? request.nextUrl.origin : '';
+  if (request.headers.get('sec-fetch-site') !== 'same-origin') return '';
+
+  // Behind a proxy the request's own URL can carry an internal address, so rebuild it from what the browser asked for.
+  const host = request.headers.get('host');
+  if (!host) return request.nextUrl.origin;
+  const protocol = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || request.nextUrl.protocol.replace(':', '');
+  return `${protocol}://${host}`;
 }
 
 /** The first address in X-Forwarded-For (set by the reverse proxy), else X-Real-IP, else "unknown". */

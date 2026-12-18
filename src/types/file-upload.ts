@@ -5,7 +5,8 @@ export type UploadPurpose =
   | 'BlogImage'
   | 'TryOnPerson'
   | 'TryOnProduct'
-  | 'TryOnResult';
+  | 'TryOnResult'
+  | 'CatalogImage';
 
 export interface UploadPurposeConfig {
   bucket: 'public' | 'private';

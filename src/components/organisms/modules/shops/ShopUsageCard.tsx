@@ -8,7 +8,7 @@ import { useShopUsage } from '@/hooks/useShops';
 
 import { UsageDetails, UsageRangePicker } from './ShopUsageDetails';
 
-export function ShopUsageCard({ shopId }: { shopId: string }) {
+export function ShopUsageCard({ shopId, hosted = false }: { shopId: string; hosted?: boolean }) {
   const [days, setDays] = useState<number>(30);
   const { data, isLoading, isError } = useShopUsage(shopId, days);
 
@@ -26,7 +26,7 @@ export function ShopUsageCard({ shopId }: { shopId: string }) {
       <CardContent>
         {isLoading && <Skeleton className="h-32 rounded-lg" />}
         {isError && <p role="alert" className="text-destructive text-xs">Could not load usage. Please try again.</p>}
-        {data && <UsageDetails usage={data} />}
+        {data && <UsageDetails usage={data} hosted={hosted} />}
       </CardContent>
     </Card>
   );

@@ -1,4 +1,4 @@
-import { findPersonProblem, findPhotoProblem } from './tryon-check';
+import { findPersonProblem, findPhotoProblem, guessSize } from './tryon-check';
 
 const getAccessToken = jest.fn();
 jest.mock('google-auth-library', () => ({
@@ -146,5 +146,46 @@ describe('findPersonProblem (checks only the shopper photo, used right after upl
   test('fails open when the checker is down', async () => {
     fetchSpy.mockResolvedValue(new Response('boom', { status: 503 }));
     await expect(findPersonProblem(photo)).resolves.toBeNull();
+  });
+});
+
+describe('guessSize', () => {
+  const chart = { unit: 'in' as const, rows: [{ size: 'S', chest: 36, waist: null, weight: null }, { size: 'M', chest: 38, waist: null, weight: null }] };
+  const photo = { base64: 'UEVSU09O', contentType: 'image/jpeg' };
+  const originalProject = process.env.GOOGLE_CLOUD_PROJECT;
+  let fetchSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    process.env.GOOGLE_CLOUD_PROJECT = 'test-project';
+    getAccessToken.mockResolvedValue('test-token');
+    fetchSpy = jest.spyOn(global, 'fetch');
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (originalProject === undefined) delete process.env.GOOGLE_CLOUD_PROJECT;
+    else process.env.GOOGLE_CLOUD_PROJECT = originalProject;
+  });
+
+  test('answers with one of the shop sizes', async () => {
+    fetchSpy.mockResolvedValue(reply({ size: 'M' }));
+
+    await expect(guessSize(photo, chart)).resolves.toBe('M');
+    const { responseSchema } = JSON.parse(fetchSpy.mock.calls[0][1].body).generationConfig;
+    expect(responseSchema.properties.size.enum).toEqual(['S', 'M', 'UNSURE']);
+  });
+
+  test.each(['UNSURE', 'XXL', ''])('says nothing for the answer %p', async size => {
+    fetchSpy.mockResolvedValue(reply({ size }));
+
+    await expect(guessSize(photo, chart)).resolves.toBeNull();
+  });
+
+  test('says nothing when the model cannot be reached', async () => {
+    fetchSpy.mockRejectedValue(new Error('down'));
+
+    await expect(guessSize(photo, chart)).resolves.toBeNull();
   });
 });

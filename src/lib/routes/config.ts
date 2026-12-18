@@ -29,6 +29,9 @@ export const ALL_ROUTES: RouteConfig[] = [
   // Public webhooks and auth
   { path: '/api/webhooks/stripe', isPublic: true },
 
+  // A merchant's hosted store page, opened by their customers (no account)
+  { path: '/s/[slug]', isPublic: true },
+
   // Embeddable widget script (built from src/widget) and its local demo page
   { path: '/widget.js', isPublic: true },
   { path: '/widget-demo.html', isPublic: true },
@@ -201,6 +204,13 @@ export const ALL_ROUTES: RouteConfig[] = [
   },
 
   // API routes - virtual try-on
+  // Hosted store pages (every call is scoped to the signed-in owner in the service)
+  { path: '/api/stores', isPublic: false, accessTo: { POST: [USER, ADMIN] } },
+  { path: '/api/stores/[id]', isPublic: false, accessTo: { GET: [USER, ADMIN], PATCH: [USER, ADMIN] } },
+  { path: '/api/stores/[id]/products', isPublic: false, accessTo: { POST: [USER, ADMIN] } },
+  { path: '/api/stores/[id]/products/[productId]', isPublic: false, accessTo: { PATCH: [USER, ADMIN], DELETE: [USER, ADMIN] } },
+  { path: '/api/stores/[id]/images/[kind]', isPublic: false, accessTo: { PUT: [USER, ADMIN], DELETE: [USER, ADMIN] } },
+
   // Merchant shops (every call is scoped to the signed-in owner in the service)
   { path: '/api/shops', isPublic: false, accessTo: { GET: [USER, ADMIN], POST: [USER, ADMIN] } },
   { path: '/api/shops/setup-status', isPublic: false, accessTo: { GET: [USER, ADMIN] } },

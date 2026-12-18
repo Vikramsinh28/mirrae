@@ -41,7 +41,7 @@ function ShopRow({ shop, onChange, busy }: { shop: AdminShop; onChange: (id: str
         </Link>
         <div className="text-text-muted text-[11px]">{shop.domain}</div>
       </TableCell>
-      <TableCell><Badge variant="default">{shop.platform === 'SHOPIFY' ? 'Shopify' : 'Website'}</Badge></TableCell>
+      <TableCell><Badge variant="default">{{ SHOPIFY: 'Shopify', HOSTED: 'Mirrae store', WEB: 'Website', WOOCOMMERCE: 'WooCommerce', API: 'API' }[shop.platform]}</Badge></TableCell>
       <TableCell>
         <div className="flex flex-wrap gap-1">
           <ShopStatusBadge status={shop.status} />
@@ -65,7 +65,7 @@ function ShopRow({ shop, onChange, busy }: { shop: AdminShop; onChange: (id: str
 export function AdminShopsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<ShopStatus | ''>('');
-  const [platform, setPlatform] = useState<'WEB' | 'SHOPIFY' | ''>('');
+  const [platform, setPlatform] = useState<'WEB' | 'SHOPIFY' | 'HOSTED' | ''>('');
   const [offset, setOffset] = useState(0);
   const deferredSearch = useDeferredValue(search.trim());
 
@@ -101,10 +101,11 @@ export function AdminShopsPage() {
               <option key={option} value={option}>{option.charAt(0) + option.slice(1).toLowerCase()}</option>
             ))}
           </select>
-          <select className={FIELD} value={platform} onChange={event => onFilter(setPlatform)(event.target.value as 'WEB' | 'SHOPIFY' | '')} aria-label="Filter by platform">
+          <select className={FIELD} value={platform} onChange={event => onFilter(setPlatform)(event.target.value as 'WEB' | 'SHOPIFY' | 'HOSTED' | '')} aria-label="Filter by platform">
             <option value="">Any platform</option>
             <option value="WEB">Website</option>
             <option value="SHOPIFY">Shopify</option>
+            <option value="HOSTED">Mirrae store</option>
           </select>
         </div>
 

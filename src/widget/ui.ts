@@ -1,3 +1,4 @@
+import { chooseSize, type ItemSize, type SizeChoice } from './size-choice';
 import { createApi, WidgetApiError, type Api, type DoneStatus } from './api';
 import { findCartButton, type CartButtonLike } from './cart';
 import type { WidgetConfig } from './config';
@@ -17,6 +18,10 @@ interface State {
   step: Step;
   consent: boolean;
   photo: PhotoState;
+  /** The size the shopper tapped for this item. */
+  pickedSize: string | null;
+  /** A rough size suggested from the photo, on stores that have a size chart. */
+  sizeGuess: string | null;
   previewUrl: string | null;
   photoKey: string | null;
   error: string | null;
@@ -30,6 +35,8 @@ const INITIAL_STATE: State = {
   step: 'photo',
   consent: false,
   photo: 'none',
+  sizeGuess: null,
+  pickedSize: null,
   previewUrl: null,
   photoKey: null,
   error: null,
@@ -37,6 +44,22 @@ const INITIAL_STATE: State = {
   view: 'front',
   saveByHand: false,
 };
+
+/** An item the page asks to try on, instead of the picture found on the page. */
+export interface WidgetItem {
+  productId: string;
+  /** The sizes this item comes in; the shopper picks one before ordering. */
+  sizes?: readonly ItemSize[];
+  /** The size the shopper already worked out from their measurements. */
+  size?: string | null;
+  /** The store suggests a size from the photo, so say so before the shopper picks one. */
+  guessesSize?: boolean;
+  /**
+   * Replaces "Add to cart" on the result, for example "Order on WhatsApp". run() is called inside the click,
+   * with the size the order is for (see chooseSize).
+   */
+  order?: { label: string; run: (choice: SizeChoice) => void };
+}
 
 type Child = Node | string | null | false | undefined;
 
@@ -70,7 +93,7 @@ function emit(name: string, detail: unknown) {
   window.dispatchEvent(new CustomEvent(`mirrae:${name}`, { detail }));
 }
 
-export function mountWidget(config: WidgetConfig): { open: () => void } {
+export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) => void } {
   const strings: Strings = STRINGS[config.locale];
   const dir = directionOf(config.locale);
   const api: Api = createApi({ apiBase: config.apiBase, publicKey: config.publicKey });
@@ -80,6 +103,10 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
   let opener: Element | null = null;
   let controller: AbortController | null = null;
   let uploadToken = 0;
+  let item: WidgetItem | undefined;
+  // Only used with rememberPhoto: the last accepted photo and the consent given for it, kept in this tab only.
+  let remembered: File | null = null;
+  let rememberedGuess: string | null = null;
   // The host page's add-to-cart button, looked up once per open dialog instead of on every re-render
   let cartLookup: { button: CartButtonLike | null } | null = null;
   const getCartButton = (): CartButtonLike | null => {
@@ -105,10 +132,15 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
   async function handleFile(file: File) {
     const token = ++uploadToken;
     revokePreview();
-    setState({ photo: 'checking', previewUrl: URL.createObjectURL(file), photoKey: null, error: null });
+    setState({ photo: 'checking', previewUrl: URL.createObjectURL(file), photoKey: null, sizeGuess: null, error: null });
     try {
-      const { photoKey } = await api.uploadPhoto(file);
-      if (token === uploadToken) setState({ photo: 'ready', photoKey });
+      const { photoKey, sizeGuess = null } = await api.uploadPhoto(file);
+      if (token !== uploadToken) return;
+      if (config.rememberPhoto) {
+        remembered = file;
+        rememberedGuess = sizeGuess;
+      }
+      setState({ photo: 'ready', photoKey, sizeGuess });
     } catch (error) {
       if (token !== uploadToken) return;
       revokePreview();
@@ -117,20 +149,33 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
   }
 
   async function start() {
-    if (!state.consent || state.photo !== 'ready' || !state.photoKey) return;
+    // A remembered photo has no key yet: it is uploaded now, only because a try-on was asked for.
+    const savedPhoto = state.photoKey ? null : remembered;
+    if (!state.consent || state.photo !== 'ready' || (!state.photoKey && !savedPhoto)) return;
 
-    const productImageUrl = findProductImage(document, location.href, config.productImage);
-    if (!productImageUrl) {
+    const productImageUrl = item ? undefined : findProductImage(document, location.href, config.productImage);
+    if (!item && !productImageUrl) {
       setState({ error: strings.errors.INVALID_PRODUCT_IMAGE });
       return;
     }
 
-    controller = new AbortController();
+    const run = new AbortController();
+    controller = run;
     setState({ step: 'working', error: null });
     try {
-      const { jobId } = await api.startTryOn({ photoKey: state.photoKey, productImageUrl, views: config.views });
+      const uploaded = state.photoKey ? null : await api.uploadPhoto(savedPhoto as File);
+      const photoKey = state.photoKey ?? (uploaded?.photoKey as string);
+      // Closed while the photo was going up: do not start a try-on nobody is waiting for.
+      if (run.signal.aborted) return;
+      // The first upload may have had no size to offer; take it if this one does.
+      if (uploaded?.sizeGuess && !state.sizeGuess) {
+        rememberedGuess = uploaded.sizeGuess;
+        state = { ...state, sizeGuess: uploaded.sizeGuess };
+      }
+      const source = item ? { productId: item.productId } : { productImageUrl: productImageUrl as string };
+      const { jobId } = await api.startTryOn({ photoKey, ...source, views: config.views });
       const final = await api.waitForResult(jobId, {
-        signal: controller.signal,
+        signal: run.signal,
         onUpdate: progress => {
           if (progress.status !== 'done') return;
           if (state.step !== 'result') void api.sendEvent('RESULT_VIEWED');
@@ -148,12 +193,14 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
       setState({
         step: 'photo',
         error: messageFor(error),
-        ...(photoUsedUp ? { photo: 'none' as const, previewUrl: null, photoKey: null } : {}),
+        ...(photoUsedUp ? { photo: 'none' as const, previewUrl: null, photoKey: null, sizeGuess: null } : {}),
       });
     }
   }
 
   function closeModal() {
+    // A photo is only reused if its owner had agreed to it being used.
+    if (!state.consent) remembered = null;
     controller?.abort();
     uploadToken++;
     revokePreview();
@@ -173,11 +220,68 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
     button.click();
   }
 
+  const sizeChoice = () =>
+    chooseSize({ sizes: item?.sizes ?? [], picked: state.pickedSize, measured: item?.size, guess: state.sizeGuess });
+
+  function order(action: NonNullable<WidgetItem['order']>) {
+    const choice = sizeChoice();
+    // An order without a size only means another message back and forth.
+    if (item?.sizes?.some(size => !size.soldOut) && !choice.size) {
+      setState({ error: strings.pickSizeFirst });
+      return;
+    }
+    emit('order', {});
+    void api.sendEvent('ADD_TO_CART');
+    // The result stays open, so it is still there when the shopper comes back from the chat.
+    action.run(choice);
+  }
+
   async function saveCurrent(url: string, view: ViewName) {
     const outcome = await shareImage(url);
     emit('share', { view, outcome });
     if (outcome === 'manual') setState({ saveByHand: true });
     if (outcome === 'shared' || outcome === 'downloaded') void api.sendEvent('SHARED');
+  }
+
+  /** The shopper's own size if they worked it out, else the guess from their photo, clearly marked as one. */
+  function sizeLine(): Child {
+    if (item?.size) return el('p', { class: 'size' }, strings.yourSize.replace('{size}', item.size));
+    if (!state.sizeGuess) return null;
+    return el(
+      'div',
+      { class: 'size', role: 'status' },
+      el('strong', {}, strings.sizeGuess.replace('{size}', state.sizeGuess)),
+      el('span', {}, strings.sizeGuessHint)
+    );
+  }
+
+  /** On the result: the item's sizes to pick from, or what we know about the shopper's size. */
+  function sizePicker(): Child {
+    if (!item?.sizes?.length) return sizeLine();
+    const choice = sizeChoice();
+    return el(
+      'div',
+      { class: 'pickers', role: 'group', 'aria-label': strings.pickSize },
+      el('p', {}, strings.pickSize),
+      el(
+        'div',
+        {},
+        ...item.sizes.map(size =>
+          el(
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(size.label === choice.size),
+              disabled: size.soldOut,
+              onclick: () => setState({ pickedSize: size.label, error: null }),
+            },
+            size.label
+          )
+        )
+      ),
+      choice.unavailable ? el('span', {}, strings.sizeSoldOut.replace('{size}', choice.unavailable)) : null,
+      choice.guessed ? el('span', {}, strings.sizeGuessHint) : null
+    );
   }
 
   function photoStep(): Child[] {
@@ -218,11 +322,13 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
             el('button', { type: 'button', class: 'pick', onclick: () => fileInput.click() }, strings.changePhoto)
           )
         : null,
+      state.photo === 'ready' ? sizeLine() : null,
+      state.photo === 'none' && item?.guessesSize && !item.size ? el('p', { class: 'note' }, strings.sizeNotice) : null,
       el(
         'label',
         { class: 'consent' },
         el('input', { type: 'checkbox', checked: state.consent, onchange: event => setState({ consent: (event.target as HTMLInputElement).checked, error: null }) }),
-        el('span', {}, strings.consent)
+        el('span', {}, config.rememberPhoto ? strings.consentForStore : strings.consent)
       ),
       state.error ? el('p', { class: 'error', role: 'alert' }, state.error) : null,
       el('button', { type: 'button', class: 'go', 'aria-disabled': String(!canGo), onclick: () => (canGo ? void start() : setState({ error: blockedReason() })) }, strings.tryIt),
@@ -246,7 +352,8 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
     const shown = views.filter(view => view.name === 'front' || (multi && (view.url || result.extrasPending)));
     const current = shown.find(view => view.name === state.view && view.url) ?? shown[0];
     // Looked up when the result appears so a product with no usable button simply gets no cart action.
-    const cartButton = getCartButton();
+    const orderAction = item?.order;
+    const cartButton = item ? null : getCartButton();
 
     return [
       el('div', { class: 'stage' }, el('img', { src: current.url ?? '', alt: `${strings.title}: ${current.label}` })),
@@ -266,7 +373,10 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
         : null,
       result.extrasPending ? el('p', { class: 'note', role: 'status' }, strings.sideBackLoading) : null,
       state.saveByHand ? el('p', { class: 'note', role: 'status' }, strings.saveHint) : null,
+      sizePicker(),
       el('p', { class: 'fine' }, strings.disclaimer),
+      state.error ? el('p', { class: 'error', role: 'alert' }, state.error) : null,
+      orderAction ? el('button', { type: 'button', class: 'go', onclick: () => order(orderAction) }, orderAction.label) : null,
       cartButton
         ? el('button', { type: 'button', class: 'go', onclick: () => addToCart(cartButton) }, strings.addToCart)
         : null,
@@ -274,7 +384,7 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
         'div',
         { class: 'row' },
         el('button', { type: 'button', class: 'ghost', onclick: () => void saveCurrent(current.url ?? result.resultUrl, current.name) }, strings.saveImage),
-        el('button', { type: 'button', class: 'ghost', onclick: () => { revokePreview(); setState({ ...INITIAL_STATE, consent: state.consent }); } }, strings.tryAnother)
+        el('button', { type: 'button', class: 'ghost', onclick: () => { revokePreview(); remembered = null; setState({ ...INITIAL_STATE, consent: state.consent }); } }, strings.tryAnother)
       ),
     ];
   }
@@ -306,8 +416,9 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
     }
   }
 
-  function open() {
+  function open(next?: WidgetItem) {
     if (modal) return;
+    item = next;
     opener = document.activeElement;
     const { host, root } = shadowHost(MODAL_CSS, config.color);
     const body = el('div', {});
@@ -342,16 +453,24 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
     };
 
     modal = { host, root, body, dialog, dispose };
-    state = INITIAL_STATE;
+    state = remembered
+      ? { ...INITIAL_STATE, consent: true, photo: 'ready', sizeGuess: rememberedGuess, previewUrl: URL.createObjectURL(remembered) }
+      : INITIAL_STATE;
     render();
     root.querySelector<HTMLElement>('.pick, .x')?.focus();
     emit('open', {});
     void api.sendEvent('WIDGET_OPENED');
   }
 
+  if (config.launcher === false) return { open };
+
+  // For the launcher and for stores' own buttons: `open` handed straight to a click listener would otherwise
+  // be given the click event as the item to try on.
+  const openOnPage = () => open();
+
   // The launcher button
   const { host: buttonHost, root: buttonRoot } = shadowHost(BUTTON_CSS, config.color);
-  const button = el('button', { type: 'button', class: 'btn', onclick: open }, config.label ?? strings.buttonLabel);
+  const button = el('button', { type: 'button', class: 'btn', onclick: openOnPage }, config.label ?? strings.buttonLabel);
   buttonRoot.append(button);
 
   const isProduct = () =>
@@ -415,5 +534,5 @@ export function mountWidget(config: WidgetConfig): { open: () => void } {
     window.addEventListener('load', () => isProductContext() && placeFloating(), { once: true });
   }
 
-  return { open };
+  return { open: openOnPage };
 }

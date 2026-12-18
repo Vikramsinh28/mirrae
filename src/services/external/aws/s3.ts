@@ -94,7 +94,8 @@ export async function generatePresignedUrl(
 export async function generateDownloadUrl(
   bucket: string,
   key: string,
-  filename?: string
+  filename?: string,
+  expiresInSeconds = 3600
 ): Promise<{ downloadUrl: string; expiresAt: Date }> {
   const s3Client = createS3Client();
 
@@ -105,8 +106,8 @@ export async function generateDownloadUrl(
   });
 
   try {
-    const downloadUrl = await getSignedUrl(s3Client, command, { expiresIn: 3600 }); // URL expires in 1 hour
-    const expiresAt = new Date(Date.now() + 3600 * 1000); // 1 hour from now
+    const downloadUrl = await getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
+    const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
 
     return { downloadUrl, expiresAt };
   } catch (error) {
@@ -132,6 +133,19 @@ export async function putObject(
     { abortSignal: AbortSignal.timeout(S3_WRITE_TIMEOUT_MS) }
   );
   return { key, bucket };
+}
+
+/** Reads a whole stored object into memory, refusing anything over the limit. */
+export async function getObjectBytes(
+  bucket: string,
+  key: string,
+  maxBytes: number
+): Promise<{ bytes: Uint8Array; contentType: string }> {
+  const response = await createS3Client().send(new GetObjectCommand({ Bucket: bucket, Key: key }), {
+    abortSignal: AbortSignal.timeout(S3_WRITE_TIMEOUT_MS),
+  });
+  if (!response.Body || (response.ContentLength ?? 0) > maxBytes) throw new Error('Stored object is missing or too large');
+  return { bytes: await response.Body.transformToByteArray(), contentType: response.ContentType ?? 'image/jpeg' };
 }
 
 export async function deleteObject(bucket: string, key: string): Promise<void> {

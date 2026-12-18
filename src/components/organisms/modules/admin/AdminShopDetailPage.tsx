@@ -56,7 +56,7 @@ function Details({ detail }: { detail: AdminShopDetail }) {
       </CardHeader>
       <CardContent className="grid gap-4">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Fact label="Platform" value={shop.platform === 'SHOPIFY' ? 'Shopify' : 'Website'} />
+          <Fact label="Platform" value={shop.platform === 'SHOPIFY' ? 'Shopify' : shop.platform === 'HOSTED' ? 'Mirrae store' : 'Website'} />
           <Fact label="Owner" value={owner.email ?? 'Shopify store'} />
           <Fact label="Created" value={formatDate(shop.createdAt)} />
           <Fact label="Verified" value={shop.platform === 'SHOPIFY' ? 'By Shopify' : formatDate(shop.verifiedAt)} />

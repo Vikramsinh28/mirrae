@@ -25,7 +25,7 @@ export interface AdminShop {
   id: string;
   name: string;
   domain: string;
-  platform: 'WEB' | 'SHOPIFY' | 'WOOCOMMERCE' | 'API';
+  platform: 'WEB' | 'SHOPIFY' | 'WOOCOMMERCE' | 'API' | 'HOSTED';
   status: ShopStatus;
   dailyTryOnCap: number;
   createdAt: string;
@@ -38,7 +38,7 @@ export interface AdminShop {
 export interface AdminShopsQuery {
   search?: string;
   status?: ShopStatus;
-  platform?: 'WEB' | 'SHOPIFY';
+  platform?: 'WEB' | 'SHOPIFY' | 'HOSTED';
   limit: number;
   offset: number;
 }
@@ -58,7 +58,7 @@ export interface AdminShopDetail {
     id: string;
     name: string;
     domain: string;
-    platform: 'WEB' | 'SHOPIFY' | 'WOOCOMMERCE' | 'API';
+    platform: 'WEB' | 'SHOPIFY' | 'WOOCOMMERCE' | 'API' | 'HOSTED';
     status: ShopStatus;
     dailyTryOnCap: number;
     createdAt: string;

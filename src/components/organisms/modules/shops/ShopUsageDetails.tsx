@@ -31,7 +31,11 @@ export function Stat({ label, value, hint }: { label: string; value: string | nu
   );
 }
 
-function ConversionSection({ conversion }: { conversion: ShopConversion }) {
+const CART = { stat: 'Added to cart', did: 'added to cart' };
+const WHATSAPP = { stat: 'Tapped order', did: 'tapped order on WhatsApp' };
+
+function ConversionSection({ conversion, hosted }: { conversion: ShopConversion; hosted: boolean }) {
+  const action = hosted ? WHATSAPP : CART;
   const { opened, sawResult, addedToCart, shared, addToCartRate } = conversion;
   const rate = addToCartRate === null ? '–' : `${Math.round(addToCartRate * 100)}%`;
 
@@ -41,18 +45,18 @@ function ConversionSection({ conversion }: { conversion: ShopConversion }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Opened try-on" value={opened} hint="shoppers" />
         <Stat label="Saw a result" value={sawResult} hint="shoppers" />
-        <Stat label="Added to cart" value={addedToCart} hint={`${rate} of those who saw a result`} />
+        <Stat label={action.stat} value={addedToCart} hint={`${rate} of those who saw a result`} />
         <Stat label="Saved or shared" value={shared} hint="shoppers" />
       </div>
       <p className="text-text-muted mt-1.5 text-[11px]">
-        Counted from the try-on window only. It shows how many shoppers added to cart after trying on; it does not prove the
+        Counted from the try-on window only. It shows how many shoppers {action.did} after trying on; it does not prove the
         try-on caused the sale.
       </p>
     </div>
   );
 }
 
-export function UsageDetails({ usage }: { usage: ShopUsage }) {
+export function UsageDetails({ usage, hosted = false }: { usage: ShopUsage; hosted?: boolean }) {
   const finished = usage.jobs.done + usage.jobs.failed;
   const successRate = finished === 0 ? '–' : `${Math.round((usage.jobs.done / finished) * 100)}%`;
 
@@ -65,7 +69,7 @@ export function UsageDetails({ usage }: { usage: ShopUsage }) {
         <Stat label="Today" value={`${usage.startedToday} / ${usage.dailyTryOnCap}`} hint="daily limit" />
       </div>
 
-      <ConversionSection conversion={usage.conversion} />
+      <ConversionSection conversion={usage.conversion} hosted={hosted} />
 
       {usage.failureReasons.length > 0 && (
         <div>

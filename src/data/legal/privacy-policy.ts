@@ -4,7 +4,7 @@
  */
 export const privacyPolicyMarkdown = `# Privacy Policy
 
-Last updated: 22 November 2026
+Last updated: 18 December 2026
 
 Mirrae ("we", "us") is operated by TechMen Infotech, 2375 B, 7 Rajputwada, Prashant Tenaments, Shubhashanagar, Bhavnagar, Gujarat 364001, India. It lets online stores add a "Try it on" button to their product pages, so a shopper can see a clothing item on a photo of themselves. This policy explains what we collect, why, who else sees it, and how long we keep it. It covers two groups of people: **shoppers** who use the button on a store, and **merchants** who run those stores.
 
@@ -14,10 +14,14 @@ Questions or requests: connect@mirrae.org.
 
 ### What happens when you try something on
 
-1. You choose a photo of yourself and tick a box agreeing that we may use it for this try-on only.
-2. We re-save the photo as a new image (which drops embedded details such as location and camera data) and ask an AI model to check that it shows one person and that the product is a piece of clothing.
+1. You choose a photo of yourself. We re-save it as a new image (which drops embedded details such as location and camera data) and ask an AI model to check that it shows one person. On a store page hosted by Mirrae that has a size chart, an AI model also looks at your build in the photo and suggests a clothing size; the page tells you this before you choose.
+2. You tick a box agreeing to how your photo is used, and press the button to try the item on. We check that the product is a piece of clothing.
 3. We send your photo and the product's picture to an AI image model, which makes the result. Extra side and back views are made from the front result, not from your photo.
-4. We show you the result. **Your original photo is deleted as soon as the front view is finished**, or as soon as the attempt fails. It is not kept for a second try-on.
+4. We show you the result. **We delete your original photo from our storage as soon as the front view is finished**, or as soon as the attempt fails.
+
+**Trying several items on a Mirrae store page:** so that you do not have to choose your photo again, your own browser keeps it in the open tab and sends it to us again for the next item you try. Closing or reloading the page forgets it.
+
+**Sizes:** a suggested size is only a guess. We show it to you and do not save it. The numbers you type into "Find my size" stay on your device and are not sent to us. If you press "Order on WhatsApp", WhatsApp opens with a message naming the item, its price and your size (marked if it was guessed from your photo); nothing is sent unless you send it, and WhatsApp handles it under its own privacy policy.
 
 ### What we receive and keep
 
@@ -50,6 +54,7 @@ The images are made by AI and are an approximation, not a photograph. Side and b
 - **Shopify stores:** your store name and address (the \`.myshopify.com\` domain, and a primary domain if you have one), and the contact email Shopify gives us for the store. We do not ask Shopify for access to your customers, orders or products, and we do not store a Shopify access token. Billing for credits runs through Shopify; we never see your card.
 - **Your settings and usage:** allowed websites, image hosts, daily limits, credit balance and credit history, the number of try-ons and how they went, and the conversion counts described above.
 - **Payments (web accounts):** handled by Stripe; we keep the customer reference and the credit history, not card numbers.
+- **Store pages we host for you:** the link name, your design settings, your item photos, names, prices and sizes, your size chart, and the WhatsApp number and Instagram name you add. Anyone who has the link can see what the page shows.
 - **Messages you send us** and what is needed to answer them.
 - **Technical data:** server logs, error reports, IP address, browser type.
 
@@ -65,7 +70,7 @@ Uninstalling the Shopify app switches your shop off at once. Shopify then asks u
 
 We use these providers to run the service. They may process data only to provide their service to us:
 
-- **Google Cloud (Vertex AI and Gemini):** receives photos and product images to check them and to make the results. Google states in its [data governance documentation](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/data-governance) that it does not use customer data to train or fine-tune its models without the customer's permission, and that prompts may be logged for abuse monitoring under its cloud terms. The try-on model runs in us-central1; the image-editing model uses Google's "global" location, where requests can be served from any region.
+- **Google Cloud (Vertex AI and Gemini):** receives photos and product images to check them and to make the results, and, on store pages hosted by Mirrae, to suggest a size from your photo. Google states in its [data governance documentation](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/data-governance) that it does not use customer data to train or fine-tune its models without the customer's permission, and that prompts may be logged for abuse monitoring under its cloud terms. The try-on model runs in us-central1; the image-editing model uses Google's "global" location, where requests can be served from any region.
 - **Amazon Web Services (S3, Mumbai region):** short-lived storage of photos and result images.
 - **Stripe:** payments for web accounts.
 - **Shopify:** installation, sign-in inside the Shopify admin, and billing for Shopify stores.
