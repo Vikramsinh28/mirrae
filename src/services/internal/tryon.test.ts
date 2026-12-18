@@ -76,9 +76,14 @@ describe('TryOnService.createJob', () => {
   });
 
   test('rejects when the repository says the user cannot afford it (balance minus credits held by running jobs)', async () => {
-    r.createTryOnJobIfAffordable.mockResolvedValue({ ok: false });
+    r.createTryOnJobIfAffordable.mockResolvedValue({ ok: false, reason: 'INSUFFICIENT_CREDITS' });
     const result = await TryOnService.createJob(base);
     expect(result).toEqual({ ok: false, reason: 'INSUFFICIENT_CREDITS' });
+  });
+
+  test("passes on the repository's refusal when the store is at its daily cap", async () => {
+    r.createTryOnJobIfAffordable.mockResolvedValue({ ok: false, reason: 'DAILY_CAP_REACHED' });
+    await expect(TryOnService.createJob(base)).resolves.toEqual({ ok: false, reason: 'DAILY_CAP_REACHED' });
   });
 
   test('creates a queued single-view job needing 1 credit, with consentAt and a 24h expiry', async () => {

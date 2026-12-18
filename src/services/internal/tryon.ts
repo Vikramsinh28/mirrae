@@ -60,7 +60,7 @@ export type TryOnViews = keyof typeof VIEW_COUNT;
 
 export type CreateJobResult =
   | { ok: true; jobId: string }
-  | { ok: false; reason: 'CONSENT_REQUIRED' | 'INVALID_KEY' | 'INSUFFICIENT_CREDITS' };
+  | { ok: false; reason: 'CONSENT_REQUIRED' | 'INVALID_KEY' | 'INSUFFICIENT_CREDITS' | 'DAILY_CAP_REACHED' };
 
 export type TryOnStatusResult =
   | { status: 'queued' | 'processing' }
@@ -323,7 +323,6 @@ export class TryOnService {
     /** Set for a storefront try-on: userId is the shop owner who pays, the keys belong to this shopper session. */
     storefront?: StorefrontOwner;
   }): Promise<CreateJobResult> {
-    // TODO Stage 2: rate-limit unauthenticated storefront try-ons
     if (!input.consent) return { ok: false, reason: 'CONSENT_REQUIRED' };
 
     if (
@@ -344,7 +343,7 @@ export class TryOnService {
 
     const viewCount = VIEW_COUNT[input.views ?? 'single'];
     const now = new Date();
-    // Checks the balance AND the credits held by this user's other running jobs, under a per-user lock.
+    // Checks the balance, the credits held by this user's other running jobs and a store's daily cap, under a per-user lock.
     const created = await repo.createTryOnJobIfAffordable(
       {
         userId: input.userId,
@@ -357,7 +356,7 @@ export class TryOnService {
       },
       creditsForViewCount(viewCount)
     );
-    if (!created.ok) return { ok: false, reason: 'INSUFFICIENT_CREDITS' };
+    if (!created.ok) return { ok: false, reason: created.reason };
     return { ok: true, jobId: created.job.id };
   }
 

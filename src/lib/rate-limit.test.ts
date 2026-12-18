@@ -20,6 +20,38 @@ describe('createRateLimiter', () => {
     expect(results[3].retryAfterMs).toBeLessThanOrEqual(60_000);
   });
 
+  test('lets a caller set the limit for one key, such as a store with its own daily allowance', () => {
+    const limiter = createRateLimiter({ limit: 1, windowMs: 60_000, now: clock });
+
+    const allowed = [1, 2, 3].map(() => limiter.check('store-a', 2).allowed);
+
+    expect(allowed).toEqual([true, true, false]);
+    expect(limiter.check('store-b').allowed).toBe(true);
+    expect(limiter.check('store-b').allowed).toBe(false);
+  });
+
+  test('peek says whether a key would be refused without counting it or remembering it', () => {
+    const limiter = createRateLimiter({ limit: 1, windowMs: 60_000, now: clock });
+
+    expect(limiter.peek('a').allowed).toBe(true);
+    expect(limiter.peek('a').allowed).toBe(true);
+    expect(limiter.size()).toBe(0);
+
+    limiter.check('a');
+
+    expect(limiter.peek('a')).toMatchObject({ allowed: false, retryAfterMs: 60_000 });
+    now += 60_001;
+    expect(limiter.peek('a').allowed).toBe(true);
+  });
+
+  test('peek refuses a new key while the table is full, as check would', () => {
+    const limiter = createRateLimiter({ limit: 5, windowMs: 60_000, maxKeys: 1, now: clock });
+    limiter.check('a');
+
+    expect(limiter.peek('b').allowed).toBe(false);
+    expect(limiter.peek('a').allowed).toBe(true);
+  });
+
   test('keeps separate counts per key', () => {
     const limiter = createRateLimiter({ limit: 1, windowMs: 60_000, now: clock });
 

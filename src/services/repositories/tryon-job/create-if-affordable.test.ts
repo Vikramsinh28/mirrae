@@ -8,7 +8,8 @@ const transaction = prisma.$transaction as unknown as jest.Mock;
 interface FakeTx {
   $executeRaw: jest.Mock;
   user: { findUnique: jest.Mock };
-  tryOnJob: { groupBy: jest.Mock; create: jest.Mock };
+  shop: { findUnique: jest.Mock };
+  tryOnJob: { groupBy: jest.Mock; create: jest.Mock; count: jest.Mock };
 }
 
 const data = {
@@ -20,11 +21,22 @@ const data = {
   expiresAt: new Date(),
 };
 
-function setup({ credits, active = [] }: { credits: number | null; active?: { viewCount: number; count: number }[] }) {
+const storeData = { ...data, shopId: '8a1f0c52-1111-4222-8333-444455556666', sessionId: 'session-1' };
+
+interface Setup {
+  credits: number | null;
+  active?: { viewCount: number; count: number }[];
+  dailyTryOnCap?: number;
+  startedToday?: number;
+}
+
+function setup({ credits, active = [], dailyTryOnCap = 50, startedToday = 0 }: Setup) {
   const tx: FakeTx = {
     $executeRaw: jest.fn().mockResolvedValue(1),
     user: { findUnique: jest.fn().mockResolvedValue(credits === null ? null : { credits }) },
+    shop: { findUnique: jest.fn().mockResolvedValue({ platform: 'WEB', dailyTryOnCap }) },
     tryOnJob: {
+      count: jest.fn().mockResolvedValue(startedToday),
       groupBy: jest.fn().mockResolvedValue(active.map(({ viewCount, count }) => ({ viewCount, _count: { _all: count } }))),
       create: jest.fn().mockResolvedValue({ id: 'job-1' }),
     },
@@ -60,13 +72,13 @@ describe('createTryOnJobIfAffordable', () => {
   test('refuses when running jobs already hold the credits (2 credits, one 3-view job running)', async () => {
     const tx = setup({ credits: 2, active: [{ viewCount: 3, count: 1 }] });
 
-    await expect(createTryOnJobIfAffordable(data, 1)).resolves.toEqual({ ok: false });
+    await expect(createTryOnJobIfAffordable(data, 1)).resolves.toEqual({ ok: false, reason: 'INSUFFICIENT_CREDITS' });
     expect(tx.tryOnJob.create).not.toHaveBeenCalled();
   });
 
   test('prices held credits per job: one single-view and one 3-view job hold 3 credits', async () => {
     setup({ credits: 3, active: [{ viewCount: 1, count: 1 }, { viewCount: 3, count: 1 }] });
-    await expect(createTryOnJobIfAffordable(data, 1)).resolves.toEqual({ ok: false });
+    await expect(createTryOnJobIfAffordable(data, 1)).resolves.toEqual({ ok: false, reason: 'INSUFFICIENT_CREDITS' });
 
     setup({ credits: 4, active: [{ viewCount: 1, count: 1 }, { viewCount: 3, count: 1 }] });
     await expect(createTryOnJobIfAffordable(data, 1)).resolves.toMatchObject({ ok: true });
@@ -89,12 +101,37 @@ describe('createTryOnJobIfAffordable', () => {
   test('refuses a user that does not exist', async () => {
     const tx = setup({ credits: null });
 
-    await expect(createTryOnJobIfAffordable(data, 1)).resolves.toEqual({ ok: false });
+    await expect(createTryOnJobIfAffordable(data, 1)).resolves.toEqual({ ok: false, reason: 'INSUFFICIENT_CREDITS' });
     expect(tx.tryOnJob.create).not.toHaveBeenCalled();
   });
 
   test('allows exactly the balance: 2 credits available covers a 2-credit job', async () => {
     setup({ credits: 2 });
     await expect(createTryOnJobIfAffordable({ ...data, viewCount: 3 }, 2)).resolves.toMatchObject({ ok: true });
+  });
+
+  test("refuses a store's job once the store has started its daily cap of try-ons", async () => {
+    const tx = setup({ credits: 100, dailyTryOnCap: 3, startedToday: 3 });
+
+    await expect(createTryOnJobIfAffordable(storeData, 1)).resolves.toEqual({ ok: false, reason: 'DAILY_CAP_REACHED' });
+    expect(tx.tryOnJob.create).not.toHaveBeenCalled();
+  });
+
+  test('counts the cap after taking the lock, from the start of the UTC day, so racing requests cannot pass it', async () => {
+    const tx = setup({ credits: 100, dailyTryOnCap: 3, startedToday: 2 });
+
+    await expect(createTryOnJobIfAffordable(storeData, 1)).resolves.toMatchObject({ ok: true });
+
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.tryOnJob.count.mock.invocationCallOrder[0]);
+    const { where } = tx.tryOnJob.count.mock.calls[0][0];
+    expect(where.shopId).toBe(storeData.shopId);
+    expect(where.createdAt.gte.toISOString()).toMatch(/T00:00:00\.000Z$/);
+  });
+
+  test("an account's own try-on has no store cap", async () => {
+    const tx = setup({ credits: 5, startedToday: 999 });
+
+    await expect(createTryOnJobIfAffordable(data, 1)).resolves.toMatchObject({ ok: true });
+    expect(tx.tryOnJob.count).not.toHaveBeenCalled();
   });
 });

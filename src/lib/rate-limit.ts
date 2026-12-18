@@ -13,7 +13,10 @@ export interface RateLimitResult {
 }
 
 export interface RateLimiter {
-  check: (key: string) => RateLimitResult;
+  /** `keyLimit` replaces the limiter's own limit for this key, such as a store's own daily allowance. */
+  check: (key: string, keyLimit?: number) => RateLimitResult;
+  /** What `check` would answer now, without counting the call or remembering the key. */
+  peek: (key: string) => RateLimitResult;
   size: () => number;
 }
 
@@ -47,7 +50,7 @@ export function createRateLimiter({
   };
 
   return {
-    check(key) {
+    check(key, keyLimit = limit) {
       const at = now();
       let window = windows.get(key);
 
@@ -63,10 +66,25 @@ export function createRateLimiter({
         windows.set(key, window);
       }
 
-      if (window.count >= limit) return { allowed: false, remaining: 0, retryAfterMs: window.resetAt - at };
+      if (window.count >= keyLimit) return { allowed: false, remaining: 0, retryAfterMs: window.resetAt - at };
 
       window.count += 1;
-      return { allowed: true, remaining: limit - window.count, retryAfterMs: 0 };
+      return { allowed: true, remaining: keyLimit - window.count, retryAfterMs: 0 };
+    },
+    peek(key) {
+      const at = now();
+      const window = windows.get(key);
+
+      if (!window || window.resetAt <= at) {
+        if (windows.size >= maxKeys) pruneFinished(at);
+        return windows.size >= maxKeys
+          ? { allowed: false, remaining: 0, retryAfterMs: windowMs }
+          : { allowed: true, remaining: limit, retryAfterMs: 0 };
+      }
+
+      return window.count >= limit
+        ? { allowed: false, remaining: 0, retryAfterMs: window.resetAt - at }
+        : { allowed: true, remaining: limit - window.count, retryAfterMs: 0 };
     },
     size: () => windows.size,
   };

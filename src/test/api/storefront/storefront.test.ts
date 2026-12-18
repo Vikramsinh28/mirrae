@@ -44,7 +44,7 @@ describe('Storefront API routes', () => {
     test('returns a token and passes the origin and the real client IP to the service', async () => {
       service.openSession.mockResolvedValue({ ok: true, token: TOKEN, shopName: 'Example Store' });
 
-      const response = await post({ publicKey: 'pk_live_abc' }, { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' });
+      const response = await post({ publicKey: 'pk_live_abc' }, { 'x-forwarded-for': '10.0.0.1, 203.0.113.9' });
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ success: true, data: { token: TOKEN, shopName: 'Example Store' } });

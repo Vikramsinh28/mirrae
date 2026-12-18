@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 
-import { BodyInterruptedError, readBodyCapped, requestOrigin } from './http';
+import { BodyInterruptedError, clientIp, readBodyCapped, requestOrigin } from './http';
 
 const request = (headers: Record<string, string>, url = 'http://localhost:3000/api/storefront/status') =>
   new NextRequest(url, { headers });
@@ -24,6 +24,40 @@ describe('requestOrigin', () => {
     ['a request with no fetch metadata at all', {}],
   ])('treats %s as unknown, never as trusted', (_name, headers) => {
     expect(requestOrigin(request(headers))).toBe('');
+  });
+});
+
+describe('clientIp', () => {
+  const forwarded = (value: string) => clientIp(request({ 'x-forwarded-for': value }));
+
+  test('takes the last address, the one our own proxy appended', () => {
+    expect(forwarded('198.51.100.1, 203.0.113.9')).toBe('203.0.113.9');
+  });
+
+  test('a caller cannot choose the address it is limited by', () => {
+    expect(forwarded('1.1.1.1, 203.0.113.9')).toBe(forwarded('2.2.2.2, 3.3.3.3, 203.0.113.9'));
+  });
+
+  test('ignores empty entries', () => {
+    expect(forwarded('203.0.113.9, ')).toBe('203.0.113.9');
+  });
+
+  test.each([
+    ['2001:db8:abcd:12:aaaa:bbbb:cccc:dddd', '2001:db8:abcd:12::/64'],
+    ['2001:DB8:ABCD:0012::1', '2001:db8:abcd:12::/64'],
+    ['2001:db8::1', '2001:db8:0:0::/64'],
+    ['::1', '0:0:0:0::/64'],
+  ])('counts the IPv6 address %s by its /64 network, since one caller holds all of it', (address, network) => {
+    expect(forwarded(address)).toBe(network);
+  });
+
+  test('treats an IPv4 address written as IPv6 as that IPv4 address', () => {
+    expect(forwarded('::ffff:203.0.113.9')).toBe('203.0.113.9');
+  });
+
+  test('is "unknown" without the header, and never trusts X-Real-IP, which any caller can send', () => {
+    expect(clientIp(request({}))).toBe('unknown');
+    expect(clientIp(request({ 'x-real-ip': '198.51.100.1' }))).toBe('unknown');
   });
 });
 

@@ -1,14 +1,15 @@
 import { creditsForViewCount, RESERVATION_WINDOW_MS } from '@/lib/constants/tryon';
 import { prisma } from '@/lib/prisma';
+import type { Prisma } from '@/lib/prisma/generated/client';
 import { allowanceLeft, currentUsage, splitCharge } from '@/lib/shopify/plans';
-
-type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+import { startOfUtcDay } from '@/lib/time';
 
 const planFields = { platform: true, plan: true, planPeriodStart: true, planCreditsUsed: true } as const;
 
+type PlanRow = Prisma.ShopGetPayload<{ select: typeof planFields }>;
+
 /** Credits left in a shop's plan allowance right now. Only Shopify shops have plans; any other shop has none. */
-async function shopAllowanceLeft(tx: Tx, shopId: string, now: Date): Promise<number> {
-  const shop = await tx.shop.findUnique({ where: { id: shopId }, select: planFields });
+function shopAllowanceLeft(shop: PlanRow | null, now: Date): number {
   if (!shop || shop.platform !== 'SHOPIFY') return 0;
 
   return allowanceLeft(currentUsage({ plan: shop.plan, periodStart: shop.planPeriodStart, creditsUsed: shop.planCreditsUsed }, now));
@@ -52,21 +53,32 @@ export interface NewTryOnJob {
 // First key of the two-int advisory lock, so this lock never collides with other advisory locks.
 const TRYON_CREATE_LOCK_NAMESPACE = 41_001;
 
+export type CreateTryOnJobResult =
+  | { ok: true; job: { id: string } }
+  | { ok: false; reason: 'INSUFFICIENT_CREDITS' | 'DAILY_CAP_REACHED' };
+
 /**
- * Creates the job only if the user's balance covers it after the credits already held by their running jobs.
- * Creates for one user are serialised with a transaction-scoped advisory lock, so several jobs started at
- * once cannot each pass the check and then finish unpaid.
+ * Creates the job only if the user's balance covers it after the credits already held by their running jobs, and,
+ * for a store's job, only if the store is still under its daily cap. Creates for one user are serialised with a
+ * transaction-scoped advisory lock (all of a store's jobs belong to its owner), so several jobs started at once
+ * cannot each pass the checks and then finish unpaid or over the cap.
  */
-export const createTryOnJobIfAffordable = (
-  data: NewTryOnJob,
-  creditsNeeded: number
-): Promise<{ ok: true; job: { id: string } } | { ok: false }> =>
+export const createTryOnJobIfAffordable = (data: NewTryOnJob, creditsNeeded: number): Promise<CreateTryOnJobResult> =>
   prisma.$transaction(async tx => {
     // $executeRaw, not $queryRaw: the lock function returns void, which Prisma cannot read as a result column.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TRYON_CREATE_LOCK_NAMESPACE}::int, ${data.userId}::int)`;
 
+    const now = new Date();
     const user = await tx.user.findUnique({ where: { id: data.userId }, select: { credits: true } });
-    if (!user) return { ok: false as const };
+    if (!user) return { ok: false as const, reason: 'INSUFFICIENT_CREDITS' as const };
+
+    const shop = data.shopId
+      ? await tx.shop.findUnique({ where: { id: data.shopId }, select: { ...planFields, dailyTryOnCap: true } })
+      : null;
+    if (data.shopId && shop) {
+      const startedToday = await tx.tryOnJob.count({ where: { shopId: data.shopId, createdAt: { gte: startOfUtcDay(now) } } });
+      if (startedToday >= shop.dailyTryOnCap) return { ok: false as const, reason: 'DAILY_CAP_REACHED' as const };
+    }
 
     const holding = await tx.tryOnJob.groupBy({
       by: ['viewCount'],
@@ -78,9 +90,9 @@ export const createTryOnJobIfAffordable = (
       _count: { _all: true },
     });
     const held = holding.reduce((sum, group) => sum + group._count._all * creditsForViewCount(group.viewCount), 0);
-    const planLeft = data.shopId ? await shopAllowanceLeft(tx, data.shopId, new Date()) : 0;
+    const planLeft = shopAllowanceLeft(shop, now);
 
-    if (user.credits + planLeft - held < creditsNeeded) return { ok: false as const };
+    if (user.credits + planLeft - held < creditsNeeded) return { ok: false as const, reason: 'INSUFFICIENT_CREDITS' as const };
 
     const job = await tx.tryOnJob.create({ data });
     return { ok: true as const, job: { id: job.id } };
