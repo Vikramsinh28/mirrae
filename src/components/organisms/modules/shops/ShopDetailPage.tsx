@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useShop, useUpdateShop } from '@/hooks/useShops';
 
+import { HostedStoreSections } from '../stores/HostedStoreSections';
 import { InstallSnippetCard } from './InstallSnippetCard';
 import { ShopSettingsCard } from './ShopSettingsCard';
 import { ShopStatusBadge } from './ShopStatusBadge';
@@ -35,6 +36,8 @@ export function ShopDetailPage({ shopId }: { shopId: string }) {
 
   const switchable = shop.status === 'ACTIVE' || shop.status === 'PAUSED';
 
+  const hosted = shop.platform === 'HOSTED';
+
   const statusControl = (
     <div className="flex items-center gap-2 pr-4">
       <ShopStatusBadge status={shop.status} />
@@ -52,9 +55,9 @@ export function ShopDetailPage({ shopId }: { shopId: string }) {
 
   return (
     <div className="min-h-screen">
-      <PageHeaderWithAction title={shop.name} description={shop.domain} actions={statusControl} />
+      <PageHeaderWithAction title={shop.name} description={hosted ? `/s/${shop.domain}` : shop.domain} actions={statusControl} />
 
-      <div className="mx-auto grid w-full max-w-3xl gap-4 p-4 max-sm:p-3">
+      <div className={`mx-auto grid w-full gap-4 p-4 max-sm:p-3 ${hosted ? 'max-w-5xl' : 'max-w-3xl'}`}>
         {shop.status === 'SUSPENDED' && (
           <p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-800 dark:bg-red-400/10 dark:text-red-400">
             This shop has been suspended, so shoppers cannot use the button. Please contact support.
@@ -62,10 +65,19 @@ export function ShopDetailPage({ shopId }: { shopId: string }) {
         )}
         <LowCreditBanner />
         {shop.platform === 'WEB' && shop.verifiedAt === null && <VerifyDomainCard shop={shop} />}
-        <TestTryOnCard />
-        <InstallSnippetCard shop={shop} />
-        <ShopUsageCard shopId={shop.id} />
-        <ShopSettingsCard key={shop.id} shop={shop} />
+        {hosted ? (
+          <>
+            <HostedStoreSections shop={shop} />
+            <ShopUsageCard shopId={shop.id} hosted />
+          </>
+        ) : (
+          <>
+            <TestTryOnCard />
+            <InstallSnippetCard shop={shop} />
+            <ShopUsageCard shopId={shop.id} />
+            <ShopSettingsCard key={shop.id} shop={shop} />
+          </>
+        )}
       </div>
     </div>
   );

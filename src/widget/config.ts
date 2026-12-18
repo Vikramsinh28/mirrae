@@ -29,6 +29,10 @@ export interface WidgetConfig {
   /** CSS selector of the store's own add-to-cart button; common ones (Shopify) are detected when absent. */
   cartButton?: string;
   locale: Locale;
+  /** False when the page draws its own buttons and calls open() itself (a hosted store page). */
+  launcher?: boolean;
+  /** Keep the shopper's photo in this tab's memory, so the next item does not ask for it again. */
+  rememberPhoto?: boolean;
 }
 
 export interface ScriptLike {

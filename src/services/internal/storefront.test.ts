@@ -1,5 +1,6 @@
-import { putObject } from '@/services/external/aws/s3';
-import { findPersonProblem } from '@/services/external/tryon-check';
+import { getObjectBytes, putObject } from '@/services/external/aws/s3';
+import * as storeRepo from '@/services/repositories/store';
+import { findPersonProblem, guessSize } from '@/services/external/tryon-check';
 import { fetchProductImage, ProductImageError } from '@/lib/security/product-image';
 import { storefrontLimits } from '@/lib/storefront/limits';
 import { verifyStorefrontToken } from '@/lib/storefront/token';
@@ -10,7 +11,7 @@ import { TryOnService } from './tryon';
 import { prepareTryOnImage } from './tryon-image';
 
 jest.mock('@/services/external/aws/s3');
-jest.mock('@/services/external/tryon-check', () => ({ findPersonProblem: jest.fn() }));
+jest.mock('@/services/external/tryon-check', () => ({ findPersonProblem: jest.fn(), guessSize: jest.fn() }));
 jest.mock('@/lib/security/product-image', () => ({
   fetchProductImage: jest.fn(),
   ProductImageError: class extends Error {},
@@ -29,6 +30,7 @@ jest.mock('@/lib/storefront/limits', () => {
   };
 });
 jest.mock('@/services/repositories/shop');
+jest.mock('@/services/repositories/store', () => ({ findVisibleProduct: jest.fn() }));
 jest.mock('@/services/repositories/storefront-event');
 jest.mock('./tryon', () => ({
   TryOnService: { createJob: jest.fn(), processJob: jest.fn(), getStatusForSession: jest.fn() },
@@ -341,6 +343,101 @@ describe('StorefrontService', () => {
       limits.tryOnByIp.check.mockReturnValue({ allowed: false, remaining: 0, retryAfterMs: 1000 });
       await expect(StorefrontService.startTryOn(request(token))).resolves.toMatchObject({ ok: false, reason: 'RATE_LIMITED' });
       expect(tryOn.createJob).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a hosted store page', () => {
+    const APP = 'https://mirrae.org';
+    const hosted = { ...shop, platform: 'HOSTED', domain: 'riya', allowedOrigins: [], imageHosts: [] };
+    const originalApp = process.env.NEXT_PUBLIC_APP_URL;
+
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_APP_URL = APP;
+      shops.findShopByPublicKey.mockResolvedValue(hosted as never);
+      shops.findShopById.mockResolvedValue(hosted as never);
+      shops.countShopJobsSince.mockResolvedValue(0);
+      tryOn.createJob.mockResolvedValue({ ok: true, jobId: 'job-1' });
+      (putObject as jest.Mock).mockResolvedValue({ key: 'tryon/product/x', bucket: 'b' });
+      (getObjectBytes as jest.Mock).mockResolvedValue({ bytes: new Uint8Array([2]), contentType: 'image/jpeg' });
+    });
+
+    afterAll(() => {
+      process.env.NEXT_PUBLIC_APP_URL = originalApp;
+    });
+
+    const start = async (item: { productId?: string; productImageUrl?: string }) => {
+      const session = await StorefrontService.openSession({ publicKey: hosted.publicKey, origin: APP, ip: IP });
+      if (!session.ok) throw new Error(session.reason);
+      return StorefrontService.startTryOn({ token: session.token, origin: APP, ip: IP, photoKey: 'k', views: 'single', consent: true, ...item });
+    };
+
+    test('is served only from our own address', async () => {
+      const result = await StorefrontService.openSession({ publicKey: hosted.publicKey, origin: ORIGIN, ip: IP });
+
+      expect(result).toMatchObject({ ok: false, reason: 'ORIGIN_NOT_ALLOWED' });
+    });
+
+    test('tries on one of its own items using the stored picture', async () => {
+      (storeRepo.findVisibleProduct as jest.Mock).mockResolvedValue({ imageKey: 'catalog/a' });
+
+      expect(await start({ productId: 'p1' })).toEqual({ ok: true, jobId: 'job-1' });
+      expect(storeRepo.findVisibleProduct).toHaveBeenCalledWith(hosted.id, 'p1');
+      expect(getObjectBytes).toHaveBeenCalledWith(expect.any(String), 'catalog/a', expect.any(Number));
+      expect(fetchProductImage).not.toHaveBeenCalled();
+    });
+
+    test('an item that is hidden or from another store is refused', async () => {
+      (storeRepo.findVisibleProduct as jest.Mock).mockResolvedValue(null);
+
+      expect(await start({ productId: 'other' })).toEqual({ ok: false, reason: 'INVALID_PRODUCT_IMAGE' });
+      expect(tryOn.createJob).not.toHaveBeenCalled();
+    });
+
+    const sizeChart = { unit: 'in', rows: [{ size: 'M', chest: 38, waist: null, weight: null }] };
+    const upload = async (shopRow: unknown) => {
+      shops.findShopById.mockResolvedValue(shopRow as never);
+      (shops.findShopByPublicKey as jest.Mock).mockResolvedValue(shopRow);
+      const session = await StorefrontService.openSession({ publicKey: hosted.publicKey, origin: APP, ip: IP });
+      if (!session.ok) throw new Error(session.reason);
+      return StorefrontService.uploadPhoto({ token: session.token, origin: APP, ip: IP, bytes: new Uint8Array([1]) });
+    };
+
+    test('suggests a size from the photo when the store has a size chart', async () => {
+      (guessSize as jest.Mock).mockResolvedValue('M');
+
+      const result = await upload({ ...hosted, storefrontConfig: { sizeChart } });
+
+      expect(result).toEqual({ ok: true, photoKey: expect.any(String), sizeGuess: 'M' });
+      expect(guessSize).toHaveBeenCalledWith(expect.objectContaining({ contentType: 'image/jpeg' }), sizeChart);
+    });
+
+    test('does not look at the body for a store without a size chart', async () => {
+      const result = await upload(hosted);
+
+      expect(result).toEqual({ ok: true, photoKey: expect.any(String) });
+      expect(guessSize).not.toHaveBeenCalled();
+    });
+
+    test('a visitor cannot ask for more views than the merchant chose to pay for', async () => {
+      (storeRepo.findVisibleProduct as jest.Mock).mockResolvedValue({ imageKey: 'catalog/a' });
+      const session = await StorefrontService.openSession({ publicKey: hosted.publicKey, origin: APP, ip: IP });
+      if (!session.ok) throw new Error(session.reason);
+
+      await StorefrontService.startTryOn({ token: session.token, origin: APP, ip: IP, photoKey: 'k', productId: 'p1', views: 'multi', consent: true });
+
+      expect(tryOn.createJob).toHaveBeenCalledWith(expect.objectContaining({ views: 'single' }));
+    });
+
+    test('an item with every size sold out cannot be tried on, even from an old page', async () => {
+      (storeRepo.findVisibleProduct as jest.Mock).mockResolvedValue({ imageKey: 'catalog/a', sizes: ['S'], soldOutSizes: ['S'] });
+
+      await expect(start({ productId: 'p1' })).resolves.toEqual({ ok: false, reason: 'INVALID_PRODUCT_IMAGE' });
+      expect(tryOn.createJob).not.toHaveBeenCalled();
+    });
+
+    test('never downloads an address a visitor supplies', async () => {
+      expect(await start({ productImageUrl: 'https://evil.example/p.png' })).toEqual({ ok: false, reason: 'INVALID_PRODUCT_IMAGE' });
+      expect(fetchProductImage).not.toHaveBeenCalled();
     });
   });
 

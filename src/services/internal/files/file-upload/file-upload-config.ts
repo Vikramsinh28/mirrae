@@ -117,6 +117,13 @@ export const FILE_UPLOAD_CONFIG: FileUploadConfig = {
       maxFileSize: 8 * 1024 * 1024,
       keyPrefix: 'tryon/product',
     },
+    // Clothes and branding on a hosted store page. Kept until the merchant removes them (never under `tryon/`).
+    CatalogImage: {
+      bucket: 'private',
+      allowedMimeTypes: ['image/jpeg', 'image/png'],
+      maxFileSize: 8 * 1024 * 1024,
+      keyPrefix: 'catalog',
+    },
     TryOnResult: {
       bucket: 'private',
       allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],

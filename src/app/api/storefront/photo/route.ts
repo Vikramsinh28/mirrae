@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     });
     if (!result.ok) return storefrontFailure(request, result);
 
-    return storefrontJson(request, { photoKey: result.photoKey });
+    return storefrontJson(request, { photoKey: result.photoKey, ...(result.sizeGuess ? { sizeGuess: result.sizeGuess } : {}) });
   } catch (error) {
     if (error instanceof BodyInterruptedError) {
       console.warn('Storefront photo upload interrupted by the client');

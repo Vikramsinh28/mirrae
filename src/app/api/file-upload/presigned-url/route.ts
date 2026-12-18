@@ -100,6 +100,7 @@ export async function POST(request: NextRequest) {
         break;
       }
       case 'TryOnResult':
+      case 'CatalogImage':
         // Written server-side only
         return notFoundResponse('Upload purpose not available');
       default:

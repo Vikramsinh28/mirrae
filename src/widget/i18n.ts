@@ -16,6 +16,17 @@ export interface Strings {
   changePhoto: string;
   checkingPhoto: string;
   photoReady: string;
+  /** Said before the photo is chosen, on stores that suggest a size from it. */
+  sizeNotice: string;
+  /** Contains {size}. */
+  sizeGuess: string;
+  sizeGuessHint: string;
+  /** Contains {size}. */
+  yourSize: string;
+  pickSize: string;
+  pickSizeFirst: string;
+  /** Contains {size}. */
+  sizeSoldOut: string;
   tryIt: string;
   working: string;
   sideBackLoading: string;
@@ -58,6 +69,13 @@ export const STRINGS: Record<Locale, Strings> = {
     changePhoto: 'Choose another photo',
     checkingPhoto: 'Checking your photo…',
     photoReady: 'Your photo looks good',
+    sizeNotice: 'We will also suggest a size from your photo.',
+    sizeGuess: 'Your size may be {size}',
+    sizeGuessHint: 'A rough guess from your photo. For a better answer use “Find my size” on the store.',
+    yourSize: 'Your size: {size}',
+    pickSize: 'Pick your size',
+    pickSizeFirst: 'Pick a size first',
+    sizeSoldOut: 'Size {size} is sold out for this one',
     tryIt: 'See it on me',
     working: 'Creating your look… this takes about half a minute.',
     sideBackLoading: 'Your front view is ready. Loading the side and back views…',
@@ -96,6 +114,13 @@ export const STRINGS: Record<Locale, Strings> = {
     changePhoto: 'दूसरी फ़ोटो चुनें',
     checkingPhoto: 'आपकी फ़ोटो जाँची जा रही है…',
     photoReady: 'फ़ोटो ठीक है',
+    sizeNotice: 'आपकी फ़ोटो से हम साइज़ भी सुझाएँगे।',
+    sizeGuess: 'आपका साइज़ शायद {size} है',
+    sizeGuessHint: 'यह फ़ोटो से लगाया गया अंदाज़ा है। बेहतर जवाब के लिए स्टोर पर “Find my size” इस्तेमाल करें।',
+    yourSize: 'आपका साइज़: {size}',
+    pickSize: 'अपना साइज़ चुनें',
+    pickSizeFirst: 'पहले साइज़ चुनें',
+    sizeSoldOut: 'इसमें {size} साइज़ खत्म हो गया है',
     tryIt: 'मुझ पर दिखाएँ',
     working: 'आपका लुक बन रहा है… इसमें करीब आधा मिनट लगता है।',
     sideBackLoading: 'सामने का व्यू तैयार है। साइड और पीछे के व्यू आ रहे हैं…',
@@ -134,6 +159,13 @@ export const STRINGS: Record<Locale, Strings> = {
     changePhoto: 'اختر صورة أخرى',
     checkingPhoto: 'جارٍ فحص صورتك…',
     photoReady: 'الصورة مناسبة',
+    sizeNotice: 'سنقترح عليك أيضًا مقاسًا من صورتك.',
+    sizeGuess: 'قد يكون مقاسك {size}',
+    sizeGuessHint: 'هذا تخمين تقريبي من صورتك. للحصول على نتيجة أدق استخدم “Find my size” في المتجر.',
+    yourSize: 'مقاسك: {size}',
+    pickSize: 'اختر مقاسك',
+    pickSizeFirst: 'اختر المقاس أولاً',
+    sizeSoldOut: 'المقاس {size} نفد من هذه القطعة',
     tryIt: 'أرني عليّ',
     working: 'جارٍ إنشاء إطلالتك… يستغرق ذلك نحو نصف دقيقة.',
     sideBackLoading: 'العرض الأمامي جاهز. جارٍ تحميل العرض الجانبي والخلفي…',

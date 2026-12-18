@@ -130,6 +130,7 @@ enum ShopPlatform {
   SHOPIFY
   WOOCOMMERCE
   API
+  HOSTED // A store page we host at /s/<domain> for a merchant without a website
 }
 
 enum ShopStatus {
@@ -161,6 +162,10 @@ model Shop {
   tryOnJobs TryOnJob[]
   events    StorefrontEvent[]
   charges   ShopifyCharge[]
+  products  ShopProduct[]
+
+  /// HOSTED shops: how the store page looks and behaves (see src/lib/store/config.ts)
+  storefrontConfig Json?
 
   @@unique([platform, domain])
   @@index([ownerId])
@@ -618,4 +623,23 @@ model OutreachSettings {
   pauseNote String?
   dailyCap  Int      @default(10)
   updatedAt DateTime @updatedAt
+}
+
+/// One piece of clothing on a hosted store page
+model ShopProduct {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shopId     String   @db.Uuid
+  name       String
+  priceLabel String?
+  category   String?
+  imageKey   String
+  hidden     Boolean  @default(false)
+  // The sizes the item comes in, as the shop writes them, and which of those are sold out.
+  sizes        String[] @default([])
+  soldOutSizes String[] @default([])
+  createdAt  DateTime @default(now())
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, createdAt])
 }

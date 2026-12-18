@@ -13,6 +13,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setAuth, clearAuth, user } = useAuthStore();
   const router = useRouter();
   const pathname = usePathname();
+  // A merchant's store page is for their customers: no account to look up, so never make them wait for one.
+  const isStorePage = pathname.startsWith('/s/');
 
   const { isLoading } = useQuery({
     queryKey: ['auth'],
@@ -31,7 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     },
     // Run on mount to check for existing auth, but only once
-    enabled: true,
+    enabled: !isStorePage,
     staleTime: 1000 * 60 * 5, // Consider data fresh for 5 minutes
     refetchOnWindowFocus: false,
     retry: false,
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Redirect to onboarding if not onboarded
   useEffect(() => {
+    if (isStorePage) return;
     if (
       user &&
       user.isOnboarded === false &&
@@ -56,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (user && user.isOnboarded === true && pathname === '/onboarding') {
       router.replace(siteConfig.baseLinks.home);
     }
-  }, [user, pathname, router]);
+  }, [user, pathname, router, isStorePage]);
 
   // Show loading state while fetching auth data
   if (isLoading) {

@@ -60,6 +60,16 @@ export const MODAL_CSS = `
 .go[aria-disabled='true'] { opacity: .4; cursor: not-allowed; }
 .ghost { background: #f1f1f1; color: #222; flex: 1; }
 .ok { color: #12703a; font-weight: 600; margin-top: 8px; }
+.size { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed currentColor; border-radius: 12px; text-align: center; }
+.size strong { display: block; font-size: 18px; }
+.size span { display: block; font-size: 12px; opacity: .75; }
+.pickers { margin: 10px 0; text-align: center; }
+.pickers p { margin: 0 0 6px; font-weight: 700; }
+.pickers div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.pickers button { min-width: 44px; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 2px solid #ccc; background: #fff; color: #111; font: inherit; font-weight: 700; cursor: pointer; }
+.pickers button[aria-pressed='true'] { border-color: #111; background: #111; color: #fff; }
+.pickers button:disabled { opacity: .4; text-decoration: line-through; cursor: default; }
+.pickers span { display: block; margin-top: 6px; font-size: 12px; }
 .error {
   margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fdecec; color: #8a1c1c; font-size: 13px;
 }

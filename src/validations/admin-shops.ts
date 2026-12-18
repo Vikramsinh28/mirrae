@@ -20,7 +20,7 @@ export const adminStatsQuerySchema = z.object({
 export const adminShopsQuerySchema = z.object({
   search: z.preprocess(emptyToUndefined, z.string().trim().max(MAX_SEARCH_LENGTH).optional()),
   status: z.preprocess(emptyToUndefined, z.enum(['ACTIVE', 'PAUSED', 'SUSPENDED', 'UNINSTALLED']).optional()),
-  platform: z.preprocess(emptyToUndefined, z.enum(['WEB', 'SHOPIFY']).optional()),
+  platform: z.preprocess(emptyToUndefined, z.enum(['WEB', 'SHOPIFY', 'HOSTED']).optional()),
   limit: z.preprocess(wholeNumber(DEFAULT_PAGE_SIZE), z.number().int().min(1).max(MAX_PAGE_SIZE)),
   offset: z.preprocess(wholeNumber(0), z.number().int().min(0)),
 });

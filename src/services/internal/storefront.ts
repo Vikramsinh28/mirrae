@@ -5,10 +5,15 @@ import { fetchProductImage, ProductImageError } from '@/lib/security/product-ima
 import { storefrontLimits } from '@/lib/storefront/limits';
 import { signStorefrontToken, verifyStorefrontToken, type StorefrontSession } from '@/lib/storefront/token';
 import type { Shop, StorefrontEventType } from '@/lib/prisma/generated/client';
-import { putObject } from '@/services/external/aws/s3';
-import { findPersonProblem, type PhotoProblem } from '@/services/external/tryon-check';
+import { parseStoreConfig } from '@/lib/store/config';
+import { keepSoldOut } from '@/lib/store/sizes';
+import { hostedOrigins } from '@/lib/store/origins';
+import { getObjectBytes, putObject } from '@/services/external/aws/s3';
+import { findPersonProblem, guessSize, type PhotoProblem } from '@/services/external/tryon-check';
 import * as eventRepo from '@/services/repositories/storefront-event';
 import * as shopRepo from '@/services/repositories/shop';
+import * as storeRepo from '@/services/repositories/store';
+import { getBucketName } from './files/file-upload/file-upload-config';
 import { PHOTO_PROBLEM_MESSAGES, TryOnService, type TryOnStatusResult, type TryOnViews } from './tryon';
 import { prepareTryOnImage } from './tryon-image';
 
@@ -36,7 +41,33 @@ type Authorized = { ok: true; shop: Shop; session: StorefrontSession } | Rejecte
 const isServable = (shop: Shop) =>
   shop.status === 'ACTIVE' && !shop.uninstalledAt && (shop.platform !== 'WEB' || shop.verifiedAt !== null);
 
-const originAllowed = (shop: Shop, origin: string) => origin !== '' && shop.allowedOrigins.includes(origin);
+const originAllowed = (shop: Shop, origin: string) =>
+  origin !== '' && (shop.platform === 'HOSTED' ? hostedOrigins() : shop.allowedOrigins).includes(origin);
+
+type ProductPicture = Awaited<ReturnType<typeof fetchProductImage>>;
+
+/**
+ * The picture of the item being tried on. A hosted store page may only name one of its own items; a store's
+ * own website may only send an address on its allowed hosts. Null means the request cannot be served.
+ */
+async function loadProductPicture(shop: Shop, item: { productId?: string; productImageUrl?: string }): Promise<ProductPicture | null> {
+  if (shop.platform === 'HOSTED') {
+    const product = item.productId ? await storeRepo.findVisibleProduct(shop.id, item.productId) : null;
+    // A page left open may still offer an item that has since sold out: do not spend a credit on it.
+    const soldOut = product?.sizes?.length && keepSoldOut(product.sizes, product.soldOutSizes).length === product.sizes.length;
+    if (!product || soldOut) return null;
+    const stored = await getObjectBytes(getBucketName('private'), product.imageKey, MAX_PHOTO_BYTES);
+    return stored as ProductPicture;
+  }
+
+  if (!item.productImageUrl) return null;
+  try {
+    return await fetchProductImage(item.productImageUrl, { allowedHosts: [...shop.imageHosts, shop.domain] });
+  } catch (error) {
+    if (error instanceof ProductImageError) return null;
+    throw error;
+  }
+}
 
 function rateLimited(...checks: ReturnType<typeof storefrontLimits.sessionByIp.check>[]): Rejected<'RATE_LIMITED'> | null {
   const blocked = checks.find(check => !check.allowed);
@@ -76,7 +107,7 @@ export class StorefrontService {
    * before any try-on starts) and stores it under this shop and session.
    */
   static async uploadPhoto(input: { token: string; origin: string; ip: string; bytes: Uint8Array }): Promise<
-    | { ok: true; photoKey: string }
+    | { ok: true; photoKey: string; sizeGuess?: string }
     | { ok: false; reason: 'INVALID_PHOTO' }
     | { ok: false; reason: 'PHOTO_PROBLEM'; problem: PhotoProblem; message: string }
     | Rejected<StorefrontFailure>
@@ -101,7 +132,12 @@ export class StorefrontService {
       return { ok: false, reason: 'INVALID_PHOTO' };
     }
 
-    const problem = await findPersonProblem(prepared);
+    // Only a hosted store with a size chart asks for a suggestion; it runs beside the check, not after it.
+    const chart = auth.shop.platform === 'HOSTED' ? parseStoreConfig(auth.shop.storefrontConfig).sizeChart : null;
+    const [problem, sizeGuess] = await Promise.all([
+      findPersonProblem(prepared),
+      chart ? guessSize(prepared, chart) : null,
+    ]);
     if (problem) return { ok: false, reason: 'PHOTO_PROBLEM', problem, message: PHOTO_PROBLEM_MESSAGES[problem] };
 
     const { key } = await putObject(
@@ -111,7 +147,7 @@ export class StorefrontService {
       prepared.contentType,
       new Uint8Array(Buffer.from(prepared.base64, 'base64'))
     );
-    return { ok: true, photoKey: key };
+    return { ok: true, photoKey: key, ...(sizeGuess ? { sizeGuess } : {}) };
   }
 
   static async startTryOn(input: {
@@ -119,7 +155,8 @@ export class StorefrontService {
     origin: string;
     ip: string;
     photoKey: string;
-    productImageUrl: string;
+    productImageUrl?: string;
+    productId?: string;
     views: TryOnViews;
     consent: boolean;
   }): Promise<
@@ -140,13 +177,8 @@ export class StorefrontService {
     const startedToday = await shopRepo.countShopJobsSince(shop.id, startOfUtcDay(new Date()));
     if (startedToday >= shop.dailyTryOnCap) return { ok: false, reason: 'DAILY_CAP_REACHED' };
 
-    let product: Awaited<ReturnType<typeof fetchProductImage>>;
-    try {
-      product = await fetchProductImage(input.productImageUrl, { allowedHosts: [...shop.imageHosts, shop.domain] });
-    } catch (error) {
-      if (error instanceof ProductImageError) return { ok: false, reason: 'INVALID_PRODUCT_IMAGE' };
-      throw error;
-    }
+    const product = await loadProductPicture(shop, input);
+    if (!product) return { ok: false, reason: 'INVALID_PRODUCT_IMAGE' };
 
     const { key: productImageKey } = await putObject(
       'TryOnProduct',
@@ -161,7 +193,8 @@ export class StorefrontService {
       personImageKey: input.photoKey,
       productImageKey,
       consent: input.consent,
-      views: input.views,
+      // On a hosted store the merchant's setting decides what they pay for, whatever the visitor's request says.
+      views: shop.platform === 'HOSTED' ? parseStoreConfig(shop.storefrontConfig).views : input.views,
       storefront: { shopId: shop.id, sessionId: session.sessionId },
     });
     if (created.ok) return { ok: true, jobId: created.jobId };

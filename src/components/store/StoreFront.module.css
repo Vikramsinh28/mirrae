@@ -1,0 +1,162 @@
+/* A merchant's store page. Colours arrive as variables; sizes follow the page's own width (so the editor's
+   phone preview lays out like a phone). */
+.root {
+  --display: var(--store-chunky), system-ui, sans-serif;
+  position: relative; isolation: isolate; min-height: 100dvh; overflow: hidden; container-type: inline-size;
+  background: var(--bg); color: var(--ink);
+  font-family: Inter, system-ui, -apple-system, sans-serif; line-height: 1.45;
+}
+.root[data-preview] { min-height: 100%; }
+.root[data-font='bubbly'] { --display: var(--store-bubbly), system-ui, sans-serif; }
+.root[data-font='editorial'] { --display: var(--store-editorial), Georgia, serif; }
+.root[data-font='retro'] { --display: var(--store-retro), ui-monospace, monospace; }
+.root[data-font='clean'] { --display: system-ui, -apple-system, sans-serif; }
+
+.blobs {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60cqw 40cqw at 100% 4%, color-mix(in srgb, var(--pop) 40%, transparent), transparent 70%),
+    radial-gradient(60cqw 46cqw at 0% 30%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
+}
+
+.marquee { overflow: hidden; white-space: nowrap; background: var(--ink); color: var(--bg); padding: 8px 0; }
+.marquee > div { display: inline-flex; animation: marquee 40s linear infinite; }
+.marquee span { padding-inline-end: 8px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+.page { max-width: 1120px; margin: 0 auto; padding: 0 16px 40px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo {
+  flex: none; width: 42px; height: 42px; border-radius: 50%; object-fit: cover; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent); font-family: var(--display); font-size: 20px;
+  border: 2px solid var(--ink);
+}
+.brandName { font-weight: 800; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.links { display: flex; gap: 8px; flex: none; }
+.round {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink);
+  background: var(--surface); border: 2px solid var(--ink); cursor: pointer; transition: transform .2s ease;
+}
+.round:hover { transform: translateY(-2px) rotate(-6deg); }
+
+.heroBig, .heroMinimal { padding: 26px 0 22px; position: relative; }
+.heroMinimal { text-align: center; }
+.headline {
+  margin: 0; font-family: var(--display); font-size: clamp(42px, 13cqw, 112px); line-height: .94;
+  letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance;
+}
+.heroMinimal .headline { font-size: clamp(30px, 8cqw, 56px); }
+.root[data-font='chunky'] .headline { text-transform: uppercase; }
+.tagline { margin: 14px 0 0; font-size: clamp(15px, 3.8cqw, 19px); max-width: 34ch; }
+.heroMinimal .tagline { margin-inline: auto; }
+.sticker {
+  display: inline-block; margin-bottom: 14px; padding: 6px 14px; border-radius: 999px; transform: rotate(-4deg);
+  background: var(--pop); color: var(--on-pop); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+}
+.steps { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.steps li {
+  display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px;
+  background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent); font-size: 13px; font-weight: 600;
+}
+.steps b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--bg); font-size: 12px; }
+
+.banner {
+  position: relative; margin: 6px 0 20px; border-radius: 28px; overflow: hidden; aspect-ratio: 4 / 5; border: 2px solid var(--ink);
+}
+.banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bannerText {
+  position: absolute; inset-inline: 0; bottom: 0; padding: 60px 20px 20px; color: #fff;
+  background: linear-gradient(transparent, rgb(0 0 0 / .78));
+}
+.bannerText .headline { font-size: clamp(36px, 10cqw, 84px); }
+
+.filters { display: flex; gap: 8px; overflow-x: auto; padding: 8px 2px 14px; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; min-height: 40px; padding: 0 18px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700;
+  background: var(--surface); color: var(--ink); border: 2px solid var(--ink); transition: transform .2s ease;
+}
+.chip[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); box-shadow: 3px 3px 0 var(--ink); transform: translate(-1px, -1px); }
+
+.grid { list-style: none; margin: 0; padding: 4px 4px 0 0; display: grid; gap: 14px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.card { animation: rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+.cardButton {
+  display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; cursor: pointer; text-align: start;
+  font: inherit; color: inherit; background: var(--surface); overflow: hidden; border: 0;
+  transition: transform .22s ease, box-shadow .22s ease;
+}
+.picture { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; }
+.picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
+.cardButton:hover .picture img { transform: scale(1.05); }
+.tryPill {
+  position: absolute; inset-inline: 8px; bottom: 8px; margin-inline: auto; width: fit-content; max-width: calc(100% - 16px);
+  padding: 8px 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent);
+  font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 6px 18px rgb(0 0 0 / .25);
+}
+.meta { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px 12px; }
+.productName { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.sizes { display: flex; flex-wrap: wrap; gap: 4px; }
+.size { min-width: 24px; padding: 1px 6px; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); font-size: 11px; font-weight: 700; text-align: center; }
+.size[data-sold='true'] { opacity: .45; text-decoration: line-through; }
+.size[data-mine='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.cardButton:disabled { cursor: default; }
+.cardButton:disabled .picture img { filter: grayscale(1); opacity: .6; }
+.price { padding: 2px 10px; border-radius: 999px; background: var(--pop); color: var(--on-pop); font-size: 13px; font-weight: 800; }
+
+.root[data-card='sticker'] .cardButton { border: 2px solid var(--ink); border-radius: 22px; box-shadow: 4px 4px 0 var(--ink); }
+.root[data-card='sticker'] .cardButton:hover { transform: translate(-2px, -2px) rotate(-1deg); box-shadow: 7px 7px 0 var(--ink); }
+.root[data-card='soft'] .cardButton { border-radius: 26px; box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 22%, transparent); }
+.root[data-card='soft'] .cardButton:hover { transform: translateY(-4px); }
+.root[data-card='polaroid'] .cardButton { padding: 8px 8px 0; border-radius: 6px; box-shadow: 0 8px 22px rgb(0 0 0 / .18); transform: rotate(-1.4deg); }
+.root[data-card='polaroid'] .card:nth-child(even) .cardButton { transform: rotate(1.4deg); }
+.root[data-card='polaroid'] .card .cardButton:hover { transform: rotate(0) scale(1.02); }
+.root[data-card='sharp'] .cardButton { border: 1px solid var(--ink); }
+.root[data-card='sharp'] .tryPill, .root[data-card='sharp'] .price { border-radius: 0; }
+
+.cardButton:focus-visible, .chip:focus-visible, .round:focus-visible, .footer a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.empty { padding: 70px 16px; text-align: center; font-family: var(--display); font-size: 24px; }
+.footer { margin-top: 44px; text-align: center; font-size: 12px; }
+.footer p { margin: 4px 0; }
+.footer a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+@container (min-width: 640px) {
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .banner { aspect-ratio: 16 / 7; }
+}
+@container (min-width: 960px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.root[data-motion='off'] *, .root[data-motion='off'] { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .root * { animation: none !important; transition: none !important; } }
+
+/* "Find my size" */
+.sizeBar { display: flex; justify-content: flex-start; padding: 0 2px 12px; }
+.sizeDialog {
+  width: min(400px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; margin: auto; padding: 20px;
+  border: 2px solid var(--ink); border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: 6px 6px 0 var(--ink);
+}
+.sizeDialog::backdrop { background: rgb(0 0 0 / .55); }
+.sizeHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.sizeHead h2 { margin: 0; font-family: var(--display); font-size: 26px; }
+.sizeHead .round { font-size: 22px; line-height: 1; }
+.sizeFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.sizeFields label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; }
+.sizeFields input {
+  width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--ink);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 16px;
+}
+.sizeFits { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.sizeGo {
+  width: 100%; min-height: 46px; border-radius: 999px; border: 2px solid var(--ink); cursor: pointer;
+  background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 800;
+}
+.sizeResult { margin-top: 16px; text-align: center; }
+.sizeResult strong { display: block; font-family: var(--display); font-size: 64px; line-height: 1; }
+.sizeResult p { margin: 8px 0 12px; font-size: 14px; }
+.sizeFine { margin: 14px 0 0; font-size: 11px; text-align: center; }
+.sizeDialog :focus-visible, .sizeBar button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

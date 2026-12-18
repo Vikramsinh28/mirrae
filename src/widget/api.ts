@@ -123,7 +123,7 @@ export function createApi({ apiBase, publicKey }: ApiConfig, deps: ApiDeps = def
   }
 
   return {
-    async uploadPhoto(photo: Blob): Promise<{ photoKey: string }> {
+    async uploadPhoto(photo: Blob): Promise<{ photoKey: string; sizeGuess?: string }> {
       if (!photo.type.startsWith('image/')) throw new WidgetApiError('INVALID_PHOTO');
       if (photo.size > MAX_PHOTO_BYTES) throw new WidgetApiError('PAYLOAD_TOO_LARGE');
 
@@ -131,12 +131,14 @@ export function createApi({ apiBase, publicKey }: ApiConfig, deps: ApiDeps = def
         method: 'POST',
         headers: { 'Content-Type': photo.type },
         body: photo,
-      })) as { photoKey: string };
+      })) as { photoKey: string; sizeGuess?: string };
     },
 
     async startTryOn(input: {
       photoKey: string;
-      productImageUrl: string;
+      /** The picture's address (a store's own website) or the item's id (a hosted store page). */
+      productImageUrl?: string;
+      productId?: string;
       views: 'single' | 'multi';
     }): Promise<{ jobId: string }> {
       // The shopper ticked the consent box before this call is ever made.

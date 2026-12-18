@@ -1,3 +1,4 @@
+import type { SizeChart } from '@/lib/store/size';
 import { z } from 'zod';
 
 import { vertexModelUrl, vertexPost } from './vertex-client';
@@ -16,6 +17,8 @@ import { vertexModelUrl, vertexPost } from './vertex-client';
 const CHECK_MODEL_ID = process.env.VERTEX_CHECK_MODEL || 'gemini-3-flash-preview';
 const CHECK_LOCATION = 'global';
 const CHECK_TIMEOUT_MS = 20_000;
+// A size suggestion is a bonus: the upload does not wait long for it.
+const SIZE_TIMEOUT_MS = 8_000;
 
 export type PhotoProblem = 'NO_PERSON' | 'MULTIPLE_PEOPLE' | 'PERSON_TOO_SMALL' | 'NOT_CLOTHING';
 
@@ -67,7 +70,8 @@ async function askJson<T>(
   prompt: string,
   image: { base64: string; contentType: string },
   responseSchema: object,
-  parser: z.ZodType<T>
+  parser: z.ZodType<T>,
+  timeoutMs = CHECK_TIMEOUT_MS
 ): Promise<T> {
   const body = await vertexPost(
     vertexModelUrl(CHECK_MODEL_ID, 'generateContent', CHECK_LOCATION),
@@ -77,7 +81,7 @@ async function askJson<T>(
       ],
       generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema },
     },
-    CHECK_TIMEOUT_MS
+    timeoutMs
   );
 
   const text = generateResponseSchema.parse(body).candidates[0].content.parts.find(part => part.text)?.text;
@@ -125,6 +129,33 @@ export async function findPhotoProblem(input: PhotoCheckInput): Promise<PhotoPro
     return personProblemOf(person) ?? (garment.showsClothingItem ? null : 'NOT_CLOTHING');
   } catch (error) {
     console.warn('Photo pre-check unavailable, continuing without it', error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+const UNSURE = 'UNSURE';
+
+/**
+ * A rough guess, from the shopper's build in the photo, of which of the shop's sizes would fit. Never a
+ * measurement. Null when it cannot tell or the model is unavailable; it never blocks an upload.
+ */
+export async function guessSize(image: { base64: string; contentType: string }, chart: SizeChart): Promise<string | null> {
+  const sizes = chart.rows.map(row => row.size);
+
+  try {
+    const answer = await askJson(
+      'A shopper wants a rough clothing size suggestion. Looking only at the body build of the person in the photo, ' +
+        `which size in this shop's chart would most likely fit them? Chart (chest and waist in ${chart.unit}, weight in kg, ` +
+        `each the largest a size fits): ${JSON.stringify(chart.rows)}. Answer ${UNSURE} if the person looks like a child, ` +
+        'if very loose clothing or the pose hides their build, or if you cannot tell.',
+      image,
+      { type: 'OBJECT', properties: { size: { type: 'STRING', enum: [...sizes, UNSURE] } }, required: ['size'] },
+      z.object({ size: z.string() }),
+      SIZE_TIMEOUT_MS
+    );
+    return sizes.includes(answer.size) ? answer.size : null;
+  } catch (error) {
+    console.warn('Size suggestion unavailable', error instanceof Error ? error.message : error);
     return null;
   }
 }
