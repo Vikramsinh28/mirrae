@@ -328,7 +328,7 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
         'label',
         { class: 'consent' },
         el('input', { type: 'checkbox', checked: state.consent, onchange: event => setState({ consent: (event.target as HTMLInputElement).checked, error: null }) }),
-        el('span', {}, strings.consent)
+        el('span', {}, config.rememberPhoto ? strings.consentForStore : strings.consent)
       ),
       state.error ? el('p', { class: 'error', role: 'alert' }, state.error) : null,
       el('button', { type: 'button', class: 'go', 'aria-disabled': String(!canGo), onclick: () => (canGo ? void start() : setState({ error: blockedReason() })) }, strings.tryIt),

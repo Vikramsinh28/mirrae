@@ -11,6 +11,8 @@ export interface Strings {
   buttonLabel: string;
   title: string;
   consent: string;
+  /** Used instead on stores where the photo is kept in the tab for the next item. */
+  consentForStore: string;
   tips: string;
   choosePhoto: string;
   changePhoto: string;
@@ -64,6 +66,7 @@ export const STRINGS: Record<Locale, Strings> = {
     buttonLabel: 'Try it on',
     title: 'Try it on',
     consent: 'I agree to my photo being used for this try-on only. It is deleted after the result is ready.',
+    consentForStore: 'I agree to my photo being used to try on the items I pick here. It stays in this tab and is deleted from the server after each result.',
     tips: 'Use a photo of yourself standing straight, facing the camera, with your whole body in view.',
     choosePhoto: 'Choose a photo',
     changePhoto: 'Choose another photo',
@@ -109,6 +112,7 @@ export const STRINGS: Record<Locale, Strings> = {
     buttonLabel: 'खुद पर आज़माएँ',
     title: 'खुद पर आज़माएँ',
     consent: 'मैं सहमत हूँ कि मेरी फ़ोटो सिर्फ़ इस ट्राई-ऑन के लिए इस्तेमाल होगी और नतीजा तैयार होने के बाद हटा दी जाएगी।',
+    consentForStore: 'मैं सहमत हूँ कि यहाँ मेरे चुने हुए कपड़ों के ट्राई-ऑन के लिए मेरी फ़ोटो इस्तेमाल हो। फ़ोटो इसी टैब में रहती है और हर नतीजे के बाद सर्वर से हटा दी जाती है।',
     tips: 'अपनी ऐसी फ़ोटो चुनें जिसमें आप सीधे खड़े हों, कैमरे की तरफ़ देख रहे हों और पूरा शरीर दिख रहा हो।',
     choosePhoto: 'फ़ोटो चुनें',
     changePhoto: 'दूसरी फ़ोटो चुनें',
@@ -154,6 +158,7 @@ export const STRINGS: Record<Locale, Strings> = {
     buttonLabel: 'جرّبها عليك',
     title: 'جرّبها عليك',
     consent: 'أوافق على استخدام صورتي لهذه التجربة فقط، وسيتم حذفها بعد ظهور النتيجة.',
+    consentForStore: 'أوافق على استخدام صورتي لتجربة القطع التي أختارها هنا. تبقى الصورة في علامة التبويب هذه وتُحذف من الخادم بعد كل نتيجة.',
     tips: 'اختر صورة لك وأنت واقف وتنظر إلى الكاميرا ويظهر جسمك كاملاً.',
     choosePhoto: 'اختر صورة',
     changePhoto: 'اختر صورة أخرى',
