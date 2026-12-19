@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 
 import { contrastRatio, resolveTheme } from '@/lib/store/themes';
 import { whatsappOrderLink } from '@/lib/store/whatsapp';
+import type { LookChoice, MatchItem } from '@/widget/look';
 import type { SizeChoice } from '@/widget/size-choice';
 import { mountWidget } from '@/widget/ui';
 
@@ -16,6 +17,17 @@ function dialogColor(store: StoreFrontData): string {
   const { accent } = resolveTheme(store.config);
   return contrastRatio(accent, '#ffffff') >= 4.5 ? accent : '#111111';
 }
+
+const toWidgetItem = (product: StoreFrontProduct): MatchItem => ({
+  productId: product.id,
+  name: product.name,
+  imageUrl: product.imageUrl,
+  category: product.category,
+  sizes: product.sizes.map(label => ({ label, soldOut: product.soldOutSizes.includes(label) })),
+});
+
+/** The shop is told when a size is only a guess, so they confirm it before sending. */
+const sizeLabel = ({ size, guessed }: SizeChoice) => (size && guessed ? `${size} (guessed from photo)` : size);
 
 export function StoreClient({ store, publicKey }: { store: StoreFrontData; publicKey: string }) {
   const widget = useRef<ReturnType<typeof mountWidget> | null>(null);
@@ -38,15 +50,17 @@ export function StoreClient({ store, publicKey }: { store: StoreFrontData; publi
       rememberPhoto: true,
     });
 
-    const order = ({ size: chosen, guessed }: SizeChoice) => {
-      // The shop is told when a size is only a guess, so they confirm it before sending.
-      const label = chosen && guessed ? `${chosen} (guessed from photo)` : chosen;
+    const order = (choice: SizeChoice, added: readonly LookChoice[]) => {
       const storeUrl = `${window.location.origin}/s/${store.slug}`;
-      window.open(whatsappOrderLink(config.whatsapp, { ...product, size: label }, storeUrl), '_blank', 'noopener');
+      const addedItems = added.flatMap(entry => {
+        const match = store.products.find(candidate => candidate.id === entry.productId);
+        return match ? [{ ...match, size: sizeLabel(entry.choice) }] : [];
+      });
+      window.open(whatsappOrderLink(config.whatsapp, { ...product, size: sizeLabel(choice) }, storeUrl, addedItems), '_blank', 'noopener');
     };
     widget.current.open({
-      productId: product.id,
-      sizes: product.sizes.map(label => ({ label, soldOut: product.soldOutSizes.includes(label) })),
+      ...toWidgetItem(product),
+      matches: store.products.map(toWidgetItem),
       size,
       guessesSize: Boolean(sizeChart),
       ...(config.whatsapp ? { order: { label: config.orderLabel || 'Order on WhatsApp', run: order } } : {}),

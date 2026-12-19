@@ -514,7 +514,7 @@ describe('StorefrontService', () => {
       process.env.NEXT_PUBLIC_APP_URL = originalApp;
     });
 
-    const start = async (item: { productId?: string; productImageUrl?: string }) => {
+    const start = async (item: { productId?: string; productImageUrl?: string; views?: 'single' | 'multi' }) => {
       const session = await StorefrontService.openSession({ publicKey: hosted.publicKey, origin: APP, ip: IP });
       if (!session.ok) throw new Error(session.reason);
       return StorefrontService.startTryOn({ token: session.token, origin: APP, ip: IP, photoKey: 'k', views: 'single', consent: true, ...item });
@@ -573,9 +573,20 @@ describe('StorefrontService', () => {
       shops.findShopById.mockResolvedValue(multi as never);
       (storeRepo.findVisibleProduct as jest.Mock).mockResolvedValue({ imageKey: 'catalog/a' });
 
-      await start({ productId: 'p1' });
+      await start({ productId: 'p1', views: 'multi' });
 
       expect(tryOn.createJob).toHaveBeenCalledWith(expect.objectContaining({ views: 'multi' }));
+    });
+
+    test('a front-only request on a 3-view store is charged as one view (adding an item to a look)', async () => {
+      const multi = { ...hosted, storefrontConfig: { views: 'multi' } };
+      shops.findShopByPublicKey.mockResolvedValue(multi as never);
+      shops.findShopById.mockResolvedValue(multi as never);
+      (storeRepo.findVisibleProduct as jest.Mock).mockResolvedValue({ imageKey: 'catalog/a' });
+
+      await start({ productId: 'p1', views: 'single' });
+
+      expect(tryOn.createJob).toHaveBeenCalledWith(expect.objectContaining({ views: 'single' }));
     });
 
     test('a visitor cannot ask for more views than the merchant chose to pay for', async () => {

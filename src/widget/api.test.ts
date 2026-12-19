@@ -28,6 +28,54 @@ const urlOf = (call: unknown[]) => String(call[0]);
 const initOf = (call: unknown[]) => call[1] as RequestInit & { headers: Record<string, string> };
 const sessionOk = () => ok({ token: 'tok-1', shopName: 'Shop' });
 
+describe('addItem (a second item on top of an earlier result)', () => {
+  const RESULT = 'https://s3/result.png?signature=1';
+  const picture = (type = 'image/png', status = 200) => new Response(new Blob(['PNG'], { type }), { status, headers: { 'content-type': type } });
+
+  test('sends the result picture as the new photo, tries only the front view and returns it', async () => {
+    const { api, fetchMock } = setup();
+    fetchMock
+      .mockResolvedValueOnce(picture())
+      .mockResolvedValueOnce(sessionOk())
+      .mockResolvedValueOnce(ok({ photoKey: 'photo-2' }))
+      .mockResolvedValueOnce(ok({ jobId: JOB }, 202))
+      .mockResolvedValueOnce(ok({ status: 'done', resultUrl: 'https://s3/look.png', viewCount: 1, extrasPending: false }));
+
+    await expect(api.addItem({ resultUrl: RESULT, productId: 'jeans' })).resolves.toMatchObject({ status: 'done' });
+
+    expect(urlOf(fetchMock.mock.calls[0])).toBe(RESULT);
+    // The <img> already fetched this address without CORS; a cached copy would fail the CORS check.
+    expect(initOf(fetchMock.mock.calls[0]).cache).toBe('no-store');
+    expect(JSON.parse(String(initOf(fetchMock.mock.calls[3]).body))).toEqual({ photoKey: 'photo-2', productId: 'jeans', views: 'single', consent: true });
+  });
+
+  test.each([
+    [403, 'RESULT_EXPIRED'],
+    [500, 'NETWORK'],
+  ])('a result picture answered with %i is reported as %s, without spending anything', async (status, code) => {
+    const { api, fetchMock } = setup();
+    fetchMock.mockResolvedValueOnce(picture('image/png', status));
+
+    await expect(api.addItem({ resultUrl: RESULT, productId: 'jeans' })).rejects.toMatchObject({ code });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('starts no try-on when the shopper closed the dialog while the picture was going up', async () => {
+    const { api, fetchMock } = setup();
+    const controller = new AbortController();
+    fetchMock
+      .mockResolvedValueOnce(picture())
+      .mockResolvedValueOnce(sessionOk())
+      .mockImplementationOnce(async () => {
+        controller.abort();
+        return ok({ photoKey: 'photo-2' });
+      });
+
+    await expect(api.addItem({ resultUrl: RESULT, productId: 'jeans' }, { signal: controller.signal })).rejects.toMatchObject({ code: 'ABORTED' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe('session handling', () => {
   test('opens a session once and sends its token on every later call', async () => {
     const { api, fetchMock } = setup();
@@ -209,6 +257,16 @@ describe('waitForResult', () => {
     fetchMock.mockResolvedValueOnce(sessionOk()).mockResolvedValueOnce(ok({ status: 'failed', error: 'Try-on failed.' }));
 
     await expect(api.waitForResult(JOB, {})).rejects.toMatchObject({ code: 'JOB_FAILED' });
+  });
+
+  test.each([
+    ['NO_SHOES_ON', { code: 'PHOTO_PROBLEM', problem: 'NO_SHOES_ON' }],
+    ['SOMETHING_ELSE', { code: 'JOB_FAILED' }],
+  ])('a job refused for %s tells the shopper what it can', async (problem, expected) => {
+    const { api, fetchMock } = setup();
+    fetchMock.mockResolvedValueOnce(sessionOk()).mockResolvedValueOnce(ok({ status: 'failed', error: 'No.', problem }));
+
+    await expect(api.waitForResult(JOB, {})).rejects.toMatchObject(expected);
   });
 
   test('gives up with TIMEOUT when the job never finishes', async () => {

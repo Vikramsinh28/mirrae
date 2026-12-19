@@ -1,3 +1,5 @@
+import { isWordedProblem } from './i18n';
+
 /** Talks to the Mirrae storefront API: session, photo upload, try-on, polling. No dependencies, browser only. */
 
 export class WidgetApiError extends Error {
@@ -122,7 +124,21 @@ export function createApi({ apiBase, publicKey }: ApiConfig, deps: ApiDeps = def
     }
   }
 
-  return {
+  async function fetchPicture(url: string, signal?: AbortSignal): Promise<Blob> {
+    try {
+      // The <img> loaded this address without CORS; a cached copy of that response would fail the check here.
+      const response = await deps.fetch(url, { cache: 'no-store', signal });
+      // The result link is signed for an hour; storage answers 403 after that.
+      if (response.status === 403) throw new WidgetApiError('RESULT_EXPIRED');
+      if (!response.ok) throw new Error('picture not available');
+      return await response.blob();
+    } catch (error) {
+      if (signal?.aborted) throw new WidgetApiError('ABORTED');
+      throw error instanceof WidgetApiError ? error : new WidgetApiError('NETWORK');
+    }
+  }
+
+  const api = {
     async uploadPhoto(photo: Blob): Promise<{ photoKey: string; sizeGuess?: string }> {
       if (!photo.type.startsWith('image/')) throw new WidgetApiError('INVALID_PHOTO');
       if (photo.size > MAX_PHOTO_BYTES) throw new WidgetApiError('PAYLOAD_TOO_LARGE');
@@ -165,6 +181,26 @@ export function createApi({ apiBase, publicKey }: ApiConfig, deps: ApiDeps = def
       }
     },
 
+    /**
+     * Puts another item on top of an earlier result. The try-on model takes one item at a time, so the result
+     * picture is sent up as the shopper's photo (the server deleted their own after the first go). Front view
+     * only: 1 more credit.
+     */
+    async addItem(
+      { resultUrl, productId }: { resultUrl: string; productId: string },
+      { signal }: { signal?: AbortSignal } = {}
+    ): Promise<DoneStatus> {
+      const stopIfClosed = () => {
+        if (signal?.aborted) throw new WidgetApiError('ABORTED');
+      };
+      const picture = await fetchPicture(resultUrl, signal);
+      stopIfClosed();
+      const { photoKey } = await api.uploadPhoto(picture);
+      stopIfClosed();
+      const { jobId } = await api.startTryOn({ photoKey, productId, views: 'single' });
+      return api.waitForResult(jobId, { signal });
+    },
+
     /** Resolves when every view is ready, or with what is ready once the side/back views take too long. */
     async waitForResult(
       jobId: string,
@@ -177,7 +213,7 @@ export function createApi({ apiBase, publicKey }: ApiConfig, deps: ApiDeps = def
       for (;;) {
         if (signal?.aborted) throw new WidgetApiError('ABORTED');
 
-        let progress: JobProgress | { status: 'failed'; error: string };
+        let progress: JobProgress | { status: 'failed'; error: string; problem?: string };
         try {
           progress = (await call(`/api/storefront/status?jobId=${encodeURIComponent(jobId)}`, {})) as typeof progress;
           networkErrors = 0;
@@ -188,7 +224,12 @@ export function createApi({ apiBase, publicKey }: ApiConfig, deps: ApiDeps = def
           continue;
         }
 
-        if (progress.status === 'failed') throw new WidgetApiError('JOB_FAILED');
+        if (progress.status === 'failed') {
+          const { problem } = progress;
+          throw isWordedProblem(problem)
+            ? new WidgetApiError('PHOTO_PROBLEM', 'PHOTO_PROBLEM', 0, problem)
+            : new WidgetApiError('JOB_FAILED');
+        }
         onUpdate?.(progress);
 
         if (progress.status === 'done') {
@@ -202,6 +243,7 @@ export function createApi({ apiBase, publicKey }: ApiConfig, deps: ApiDeps = def
       }
     },
   };
+  return api;
 }
 
 export type Api = ReturnType<typeof createApi>;

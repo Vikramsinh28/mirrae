@@ -44,7 +44,7 @@
       if (!key) { document.querySelector('.hint').style.background = '#fdecec'; return; }
       if (image) document.getElementById('photo').style.backgroundImage = 'url("' + image.replace(/"/g, '%22') + '")';
       // ?mock=1 fakes the storefront API (no cost) to preview the widget's screens:
-      //   mock=1 normal, mock=noperson photo rejected, mock=noback back view fails, mock=capped unavailable
+      //   mock=1 normal, mock=noperson photo rejected, mock=noback back view fails, mock=capped unavailable, mock=noshoes footwear refused
       var mock = params.get('mock');
       if (mock) {
         var art = function (label, hue) {
@@ -70,6 +70,7 @@
           }
           polls += 1;
           if (polls === 1) return json(200, { success: true, data: { status: 'processing' } });
+          if (mock === 'noshoes') return json(200, { success: true, data: { status: 'failed', error: 'x', problem: 'NO_SHOES_ON' } });
           var done = { status: 'done', resultUrl: art('Front', 210), viewCount: 3, extrasPending: polls < 4 };
           if (polls >= 3) done.sideUrl = art('Side', 160);
           if (polls >= 4 && mock !== 'noback') done.backUrl = art('Back', 20);

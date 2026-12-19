@@ -16,6 +16,7 @@ const FAILURE_LABELS: Record<string, string> = {
   MULTIPLE_PEOPLE: 'More than one person in the photo',
   PERSON_TOO_SMALL: 'Person too small or cut off',
   NOT_CLOTHING: 'Product image is not clothing',
+  NO_SHOES_ON: 'Footwear: no worn shoes in the photo',
   OTHER: 'Other or technical problem',
 };
 

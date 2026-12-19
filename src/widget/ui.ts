@@ -1,10 +1,11 @@
-import { chooseSize, type ItemSize, type SizeChoice } from './size-choice';
+import type { SizeChoice } from './size-choice';
 import { createApi, WidgetApiError, type Api, type DoneStatus } from './api';
 import { findCartButton, type CartButtonLike } from './cart';
 import type { WidgetConfig } from './config';
 import { floatingStyle } from './floating-position';
 import { HOST_TAG } from './host';
 import { directionOf, errorText, STRINGS, type Strings } from './i18n';
+import { lookChoices, matchOptions, missingSize, type LookChoice, type LookItem, type MatchItem } from './look';
 import { findInlineAnchor, isProductPage, type AnchorDocument } from './placement';
 import { findProductImage, hasProductStructuredData } from './product-image';
 import { shareImage } from './share';
@@ -18,8 +19,16 @@ interface State {
   step: Step;
   consent: boolean;
   photo: PhotoState;
-  /** The size the shopper tapped for this item. */
-  pickedSize: string | null;
+  /** The sizes the shopper tapped, by item id. */
+  pickedSizes: Readonly<Record<string, string>>;
+  /** Items added on top of the first one ("Complete the look"), in the order they went on. */
+  added: readonly MatchItem[];
+  /** The pictures before each added item, so one can be taken off again without paying. */
+  earlier: readonly DoneStatus[];
+  /** The id of the item being added right now. */
+  adding: string | null;
+  /** Nothing more is coming for the result, so another item can go on top of it. */
+  settled: boolean;
   /** A rough size suggested from the photo, on stores that have a size chart. */
   sizeGuess: string | null;
   previewUrl: string | null;
@@ -36,7 +45,11 @@ const INITIAL_STATE: State = {
   consent: false,
   photo: 'none',
   sizeGuess: null,
-  pickedSize: null,
+  pickedSizes: {},
+  added: [],
+  earlier: [],
+  adding: null,
+  settled: false,
   previewUrl: null,
   photoKey: null,
   error: null,
@@ -46,19 +59,18 @@ const INITIAL_STATE: State = {
 };
 
 /** An item the page asks to try on, instead of the picture found on the page. */
-export interface WidgetItem {
-  productId: string;
-  /** The sizes this item comes in; the shopper picks one before ordering. */
-  sizes?: readonly ItemSize[];
+export interface WidgetItem extends LookItem {
+  /** Other items of the store that can be added on top of the result. */
+  matches?: readonly MatchItem[];
   /** The size the shopper already worked out from their measurements. */
   size?: string | null;
   /** The store suggests a size from the photo, so say so before the shopper picks one. */
   guessesSize?: boolean;
   /**
    * Replaces "Add to cart" on the result, for example "Order on WhatsApp". run() is called inside the click,
-   * with the size the order is for (see chooseSize).
+   * with the size the order is for (see chooseSize) and the same for every item added to the look.
    */
-  order?: { label: string; run: (choice: SizeChoice) => void };
+  order?: { label: string; run: (choice: SizeChoice, added: readonly LookChoice[]) => void };
 }
 
 type Child = Node | string | null | false | undefined;
@@ -103,6 +115,7 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
   let opener: Element | null = null;
   let controller: AbortController | null = null;
   let uploadToken = 0;
+  let viewer: HTMLElement | null = null;
   let item: WidgetItem | undefined;
   // Only used with rememberPhoto: the last accepted photo and the consent given for it, kept in this tab only.
   let remembered: File | null = null;
@@ -177,18 +190,24 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
       const final = await api.waitForResult(jobId, {
         signal: run.signal,
         onUpdate: progress => {
-          if (progress.status !== 'done') return;
+          // A poll already in flight can answer after the shopper moved on.
+          if (run.signal.aborted || progress.status !== 'done') return;
           if (state.step !== 'result') void api.sendEvent('RESULT_VIEWED');
           setState({ step: 'result', result: progress });
         },
       });
-      setState({ step: 'result', result: final });
+      if (run.signal.aborted) return;
+      setState({ step: 'result', result: final, settled: true });
       emit('result', { frontUrl: final.resultUrl, sideUrl: final.sideUrl, backUrl: final.backUrl });
     } catch (error) {
-      if (error instanceof WidgetApiError && error.code === 'ABORTED') return;
+      if (run.signal.aborted || (error instanceof WidgetApiError && error.code === 'ABORTED')) return;
       // Front view already on screen: keep it, just stop waiting for the extra views.
-      if (state.step === 'result') return;
-      const photoUsedUp = error instanceof WidgetApiError && ['JOB_FAILED', 'TIMEOUT'].includes(error.code);
+      if (state.step === 'result') {
+        setState({ settled: true });
+        return;
+      }
+      // The server deletes the photo once a job ends, a refused one included, so it cannot be sent again.
+      const photoUsedUp = error instanceof WidgetApiError && ['JOB_FAILED', 'PHOTO_PROBLEM', 'TIMEOUT'].includes(error.code);
       if (photoUsedUp) revokePreview();
       setState({
         step: 'photo',
@@ -207,6 +226,7 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
     modal?.dispose();
     modal?.host.remove();
     modal = null;
+    viewer = null;
     state = INITIAL_STATE;
     cartLookup = null;
     if (opener instanceof HTMLElement) opener.focus();
@@ -220,20 +240,43 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
     button.click();
   }
 
-  const sizeChoice = () =>
-    chooseSize({ sizes: item?.sizes ?? [], picked: state.pickedSize, measured: item?.size, guess: state.sizeGuess });
+  const lookItems = (): LookItem[] => (item ? [item, ...state.added] : []);
+  const choicesFor = (look: readonly LookItem[]) =>
+    lookChoices(look, { picked: state.pickedSizes, measured: item?.size, guess: state.sizeGuess });
 
   function order(action: NonNullable<WidgetItem['order']>) {
-    const choice = sizeChoice();
+    const look = lookItems();
+    const choices = choicesFor(look);
     // An order without a size only means another message back and forth.
-    if (item?.sizes?.some(size => !size.soldOut) && !choice.size) {
+    if (missingSize(look, choices)) {
       setState({ error: strings.pickSizeFirst });
       return;
     }
     emit('order', {});
     void api.sendEvent('ADD_TO_CART');
     // The result stays open, so it is still there when the shopper comes back from the chat.
-    action.run(choice);
+    const [first, ...added] = choices;
+    action.run(first.choice, added);
+  }
+
+  /** Puts one more item on the picture. A failure keeps the picture the shopper already has. */
+  async function addToLook(match: MatchItem) {
+    const base = state.result;
+    if (!base || !state.settled || state.adding) return;
+
+    const run = new AbortController();
+    controller = run;
+    setState({ adding: match.productId, error: null });
+    try {
+      const next = await api.addItem({ resultUrl: base.resultUrl, productId: match.productId }, { signal: run.signal });
+      if (run.signal.aborted) return;
+      setState({ adding: null, added: [...state.added, match], earlier: [...state.earlier, base], result: next, view: 'front', saveByHand: false });
+      if (modal) modal.dialog.scrollTop = 0;
+      emit('result', { frontUrl: next.resultUrl });
+    } catch (error) {
+      if (run.signal.aborted) return;
+      setState({ adding: null, error: messageFor(error) });
+    }
   }
 
   async function saveCurrent(url: string, view: ViewName) {
@@ -255,25 +298,23 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
     );
   }
 
-  /** On the result: the item's sizes to pick from, or what we know about the shopper's size. */
-  function sizePicker(): Child {
-    if (!item?.sizes?.length) return sizeLine();
-    const choice = sizeChoice();
+  function sizeGroup(entry: LookItem, choice: SizeChoice, named: boolean): Child {
+    const title = named && entry.name ? `${strings.pickSize}: ${entry.name}` : strings.pickSize;
     return el(
       'div',
-      { class: 'pickers', role: 'group', 'aria-label': strings.pickSize },
-      el('p', {}, strings.pickSize),
+      { class: 'pickers', role: 'group', 'aria-label': title },
+      el('p', {}, title),
       el(
         'div',
         {},
-        ...item.sizes.map(size =>
+        ...(entry.sizes ?? []).map(size =>
           el(
             'button',
             {
               type: 'button',
               'aria-pressed': String(size.label === choice.size),
               disabled: size.soldOut,
-              onclick: () => setState({ pickedSize: size.label, error: null }),
+              onclick: () => setState({ pickedSizes: { ...state.pickedSizes, [entry.productId]: size.label }, error: null }),
             },
             size.label
           )
@@ -281,6 +322,56 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
       ),
       choice.unavailable ? el('span', {}, strings.sizeSoldOut.replace('{size}', choice.unavailable)) : null,
       choice.guessed ? el('span', {}, strings.sizeGuessHint) : null
+    );
+  }
+
+  /** On the result: the sizes to pick from for each item in the look, or what we know about their size. */
+  function sizePickers(): Child[] {
+    const look = lookItems();
+    const choices = choicesFor(look);
+    const groups = look.flatMap((entry, index) =>
+      entry.sizes?.length ? [sizeGroup(entry, choices[index].choice, look.length > 1)] : []
+    );
+    return groups.length > 0 ? groups : [sizeLine()];
+  }
+
+  /** Takes the last added item off the picture and out of the order. */
+  function removeLast() {
+    const previous = state.earlier[state.earlier.length - 1];
+    if (!previous || state.adding) return;
+    setState({ added: state.added.slice(0, -1), earlier: state.earlier.slice(0, -1), result: previous, view: 'front', error: null });
+  }
+
+  function undoButton(): Child {
+    const last = state.added[state.added.length - 1];
+    if (!last || state.adding) return null;
+    return el('button', { type: 'button', class: 'undo', onclick: removeLast }, `↩ ${strings.undoItem.replace('{name}', last.name)}`);
+  }
+
+  /** The store's other items, to put on top of this picture one at a time. */
+  function lookStrip(): Child {
+    if (!item?.matches?.length || !state.settled) return null;
+    const options = matchOptions(item.matches, lookItems());
+    if (options.length === 0) return null;
+    return el(
+      'div',
+      { class: 'look', role: 'group', 'aria-label': strings.completeLook },
+      el('p', { class: 'look-title' }, strings.completeLook),
+      state.adding
+        ? el('p', { class: 'look-busy', role: 'status' }, el('span', { class: 'spin' }), strings.addingItem)
+        : el('p', { class: 'note' }, strings.completeLookHint),
+      el(
+        'div',
+        { class: 'look-list' },
+        ...options.map(match =>
+          el(
+            'button',
+            { type: 'button', class: 'match', disabled: Boolean(state.adding), 'aria-pressed': String(state.adding === match.productId), onclick: () => void addToLook(match) },
+            el('img', { src: match.imageUrl, alt: '', loading: 'lazy' }),
+            el('span', {}, match.name)
+          )
+        )
+      )
     );
   }
 
@@ -356,7 +447,12 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
     const cartButton = item ? null : getCartButton();
 
     return [
-      el('div', { class: 'stage' }, el('img', { src: current.url ?? '', alt: `${strings.title}: ${current.label}` })),
+      el(
+        'button',
+        { type: 'button', class: 'stage zoom', 'aria-label': strings.viewFull, onclick: () => openViewer(current.url ?? '', `${strings.title}: ${current.label}`) },
+        el('img', { src: current.url ?? '', alt: `${strings.title}: ${current.label}` }),
+        el('span', { class: 'hint', 'aria-hidden': 'true' }, '⤢')
+      ),
       shown.length > 1
         ? el(
             'div',
@@ -373,7 +469,9 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
         : null,
       result.extrasPending ? el('p', { class: 'note', role: 'status' }, strings.sideBackLoading) : null,
       state.saveByHand ? el('p', { class: 'note', role: 'status' }, strings.saveHint) : null,
-      sizePicker(),
+      undoButton(),
+      lookStrip(),
+      ...sizePickers(),
       el('p', { class: 'fine' }, strings.disclaimer),
       state.error ? el('p', { class: 'error', role: 'alert' }, state.error) : null,
       orderAction ? el('button', { type: 'button', class: 'go', onclick: () => order(orderAction) }, orderAction.label) : null,
@@ -384,21 +482,50 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
         'div',
         { class: 'row' },
         el('button', { type: 'button', class: 'ghost', onclick: () => void saveCurrent(current.url ?? result.resultUrl, current.name) }, strings.saveImage),
-        el('button', { type: 'button', class: 'ghost', onclick: () => { revokePreview(); remembered = null; setState({ ...INITIAL_STATE, consent: state.consent }); } }, strings.tryAnother)
+        el('button', { type: 'button', class: 'ghost', onclick: () => { controller?.abort(); revokePreview(); remembered = null; setState({ ...INITIAL_STATE, consent: state.consent }); } }, strings.tryAnother)
       ),
     ];
+  }
+
+  /** The result picture over the whole screen; a tap, the close button or Escape brings the dialog back. */
+  function openViewer(src: string, alt: string) {
+    const overlay = modal?.dialog.parentElement;
+    if (!overlay || viewer) return;
+    const close = el('button', { type: 'button', class: 'viewer-x', 'aria-label': strings.close }, '×');
+    viewer = el('div', { class: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': alt, dir, onclick: closeViewer }, el('img', { src, alt }), close);
+    overlay.append(viewer);
+    close.focus();
+  }
+
+  function closeViewer() {
+    if (!viewer) return;
+    viewer.remove();
+    viewer = null;
+    modal?.root.querySelector<HTMLElement>('.zoom')?.focus();
   }
 
   function render() {
     if (!modal) return;
     const steps: Record<Step, () => Child[]> = { photo: photoStep, working: workingStep, result: resultStep };
+    const hadFocus = Boolean(modal.root.activeElement);
+    const scrolled = modal.root.querySelector('.look-list')?.scrollLeft ?? 0;
     modal.body.replaceChildren(...steps[state.step]().filter((child): child is Node | string => Boolean(child)));
+    const list = modal.root.querySelector('.look-list');
+    if (list) list.scrollLeft = scrolled;
+    // The button just pressed was replaced: without this Escape and Tab would act on the page behind.
+    if (hadFocus && !modal.root.activeElement) modal.dialog.focus({ preventScroll: true });
   }
 
   function trapFocus(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       event.stopPropagation();
-      closeModal();
+      if (viewer) closeViewer();
+      else closeModal();
+      return;
+    }
+    // The full-size view has one control: keep focus on it instead of the dialog hidden behind.
+    if (event.key === 'Tab' && viewer) {
+      event.preventDefault();
       return;
     }
     if (event.key !== 'Tab' || !modal) return;
@@ -424,7 +551,7 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
     const body = el('div', {});
     const dialog = el(
       'div',
-      { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'mirrae-title', dir },
+      { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'mirrae-title', tabindex: '-1', dir },
       el('div', { class: 'head' }, el('h2', { class: 'title', id: 'mirrae-title' }, strings.title), el('button', { type: 'button', class: 'x', 'aria-label': strings.close, onclick: closeModal }, '×')),
       body
     );
@@ -437,7 +564,8 @@ export function mountWidget(config: WidgetConfig): { open: (item?: WidgetItem) =
     // fixed overlay partly off-screen: size the overlay to what the shopper can actually see.
     const viewport = window.visualViewport;
     const fitToScreen = () => {
-      if (!viewport) return;
+      // Shrinking the overlay to the zoomed area would undo a pinch on the full-size picture.
+      if (!viewport || (viewer && viewport.scale > 1)) return;
       overlay.style.inset = 'auto';
       overlay.style.left = `${viewport.offsetLeft}px`;
       overlay.style.top = `${viewport.offsetTop}px`;

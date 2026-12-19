@@ -83,6 +83,30 @@ describe('findPhotoProblem', () => {
     await expect(findPhotoProblem(input)).resolves.toBe('NOT_CLOTHING');
   });
 
+  describe('footwear (the try-on model only swaps shoes that are already worn)', () => {
+    const footwear = { showsClothingItem: true, isFootwear: true };
+
+    test('flags a shopper photo with no worn shoes, so the unchanged picture is never charged', async () => {
+      mockChecks(fetchSpy, { ...goodPerson, shoesOnVisible: false }, footwear);
+      await expect(findPhotoProblem(input)).resolves.toBe('NO_SHOES_ON');
+    });
+
+    test('accepts a shopper photo with shoes on', async () => {
+      mockChecks(fetchSpy, { ...goodPerson, shoesOnVisible: true }, footwear);
+      await expect(findPhotoProblem(input)).resolves.toBeNull();
+    });
+
+    test('does not ask for shoes when the item is not footwear', async () => {
+      mockChecks(fetchSpy, { ...goodPerson, shoesOnVisible: false }, { showsClothingItem: true, isFootwear: false });
+      await expect(findPhotoProblem(input)).resolves.toBeNull();
+    });
+
+    test('lets the try-on run when the checker does not say whether shoes are worn', async () => {
+      mockChecks(fetchSpy, goodPerson, footwear);
+      await expect(findPhotoProblem(input)).resolves.toBeNull();
+    });
+  });
+
   test('reports the person problem first when both photos are bad', async () => {
     mockChecks(fetchSpy, { personCount: 0, torsoVisible: false, isPhotoOfRealPerson: false }, { showsClothingItem: false });
     await expect(findPhotoProblem(input)).resolves.toBe('NO_PERSON');
