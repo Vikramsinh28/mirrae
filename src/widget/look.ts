@@ -1,4 +1,5 @@
 import { chooseSize, type ItemSize, type SizeChoice } from './size-choice';
+import { slotOf, slotsClash } from './slot';
 
 /** "Complete the look": which items can be added to a try-on result, and the sizes of the whole look. */
 
@@ -33,18 +34,18 @@ interface KnownSizes {
 const categoryKey = (category: string | null | undefined) => category?.trim().toLowerCase() || null;
 const soldOut = (item: LookItem) => Boolean(item.sizes?.length) && item.sizes!.every(size => size.soldOut);
 
-/**
- * One item per category: a second pair of trousers would only replace the first. An item without a category
- * stays on offer, since nothing says it clashes.
- */
+/** By the parts of the body when both can be read, else by category: two of one kind replace each other. */
+function clashes(on: LookItem, next: LookItem): boolean {
+  const [onSlot, nextSlot] = [slotOf(on), slotOf(next)];
+  if (onSlot && nextSlot) return slotsClash(onSlot, nextSlot);
+  const category = categoryKey(next.category);
+  return Boolean(category) && category === categoryKey(on.category);
+}
+
+/** What can still go on the picture without taking something off it. */
 export function matchOptions(items: readonly MatchItem[], look: readonly LookItem[]): MatchItem[] {
   const ids = new Set(look.map(item => item.productId));
-  const taken = new Set(look.map(item => categoryKey(item.category)).filter(Boolean));
-
-  return items.filter(item => {
-    const category = categoryKey(item.category);
-    return !ids.has(item.productId) && !(category && taken.has(category)) && !soldOut(item);
-  });
+  return items.filter(item => !ids.has(item.productId) && !soldOut(item) && !look.some(on => clashes(on, item)));
 }
 
 export function lookChoices(look: readonly LookItem[], { picked, measured, guess }: KnownSizes): LookChoice[] {
