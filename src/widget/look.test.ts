@@ -33,6 +33,53 @@ describe('matchOptions (what can still be added to the look)', () => {
   });
 });
 
+describe('matchOptions on a real catalogue (the demo store)', () => {
+  const store = (
+    [
+      ['Noir Satin Slip Dress', 'Dresses'],
+      ['Champagne Sequin Mini', 'Dresses'],
+      ['Midnight Sequin Saree', 'Ethnic'],
+      ['Ivory Gold Sherwani', 'Men'],
+      ['Ivory Satin Cowl Top', 'Tops & Jackets'],
+      ['Black Corset Top', 'Tops & Jackets'],
+      ['Classic Denim Jacket', 'Tops & Jackets'],
+      ['Indigo Skinny Jeans', 'Bottoms'],
+      ['Leather Pencil Skirt', 'Bottoms'],
+      ['Crisp White Shirt', 'Men'],
+      ['Charcoal Tailored Trousers', 'Men'],
+      ['White Leather Sneakers', 'Shoes'],
+    ] as const
+  ).map(([name, category]) => match(name, category));
+  const after = (...names: string[]) => ids(matchOptions(store, names.map(name => store.find(item => item.name === name)!)));
+
+  test('after a top: no dress, saree or second top, but jackets from the same category', () => {
+    expect(after('Ivory Satin Cowl Top')).toEqual([
+      'Classic Denim Jacket',
+      'Indigo Skinny Jeans',
+      'Leather Pencil Skirt',
+      'Charcoal Tailored Trousers',
+      'White Leather Sneakers',
+    ]);
+  });
+
+  test('after a full outfit only shoes are left', () => {
+    expect(after('Noir Satin Slip Dress')).toEqual(['White Leather Sneakers']);
+  });
+
+  test('after a jacket no top is offered, since the model would put it in the jacket\'s place', () => {
+    expect(after('Classic Denim Jacket')).toEqual([
+      'Indigo Skinny Jeans',
+      'Leather Pencil Skirt',
+      'Charcoal Tailored Trousers',
+      'White Leather Sneakers',
+    ]);
+  });
+
+  test('a shirt and trousers pair up although both are filed under Men', () => {
+    expect(after('Crisp White Shirt')).toContain('Charcoal Tailored Trousers');
+  });
+});
+
 describe('lookChoices (a size for every item in the look)', () => {
   const sized = (productId: string, labels: string[]): MatchItem => ({
     ...match(productId, null),
