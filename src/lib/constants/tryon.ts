@@ -18,7 +18,7 @@ export const creditsForViewCount = (viewCount: number): number =>
 export const RESERVATION_WINDOW_MS = 10 * 60 * 1000;
 
 /** Why a try-on can be refused because of the photos; stored in TryOnJob.error and shown to merchants as a count. */
-export const PHOTO_PROBLEM_CODES = ['NO_PERSON', 'MULTIPLE_PEOPLE', 'PERSON_TOO_SMALL', 'NOT_CLOTHING'] as const;
+export const PHOTO_PROBLEM_CODES = ['NO_PERSON', 'MULTIPLE_PEOPLE', 'PERSON_TOO_SMALL', 'NOT_CLOTHING', 'NO_SHOES_ON'] as const;
 
 /**
  * The side and back views are requested a little apart, not in the same instant: the image model's quota is

@@ -27,6 +27,10 @@ export interface Strings {
   yourSize: string;
   pickSize: string;
   pickSizeFirst: string;
+  completeLook: string;
+  completeLookHint: string;
+  addingItem: string;
+  undoItem: string;
   /** Contains {size}. */
   sizeSoldOut: string;
   tryIt: string;
@@ -38,6 +42,7 @@ export interface Strings {
   tryAnother: string;
   addToCart: string;
   saveImage: string;
+  viewFull: string;
   saveHint: string;
   close: string;
   disclaimer: string;
@@ -45,6 +50,7 @@ export interface Strings {
     NO_PERSON: string;
     MULTIPLE_PEOPLE: string;
     PERSON_TOO_SMALL: string;
+    NO_SHOES_ON: string;
     /** Contains {seconds}. */
     RATE_LIMITED: string;
     UNAVAILABLE: string;
@@ -57,6 +63,7 @@ export interface Strings {
     NETWORK: string;
     TIMEOUT: string;
     JOB_FAILED: string;
+    RESULT_EXPIRED: string;
     GENERIC: string;
   };
 }
@@ -78,6 +85,10 @@ export const STRINGS: Record<Locale, Strings> = {
     yourSize: 'Your size: {size}',
     pickSize: 'Pick your size',
     pickSizeFirst: 'Pick a size first',
+    completeLook: 'Complete the look',
+    completeLookHint: 'Tap an item to add it to this picture.',
+    addingItem: 'Adding it to your look… about 20 seconds.',
+    undoItem: 'Remove {name}',
     sizeSoldOut: 'Size {size} is sold out for this one',
     tryIt: 'See it on me',
     working: 'Creating your look… this takes about half a minute.',
@@ -88,6 +99,7 @@ export const STRINGS: Record<Locale, Strings> = {
     tryAnother: 'Try another photo',
     addToCart: 'Add to cart',
     saveImage: 'Save or share',
+    viewFull: 'View full size',
     saveHint: 'Press and hold the picture (or right-click it) and choose Save image.',
     close: 'Close',
     disclaimer: 'A visual preview, not a size guarantee. The back view may be an estimate.',
@@ -95,6 +107,7 @@ export const STRINGS: Record<Locale, Strings> = {
       NO_PERSON: "We couldn't find a person in your photo. Choose a clear photo of yourself, standing and facing the camera.",
       MULTIPLE_PEOPLE: 'There is more than one person in this photo. Choose a photo with only you in it.',
       PERSON_TOO_SMALL: 'You look too small or cut off in this photo. Choose one that shows at least your shoulders and torso.',
+      NO_SHOES_ON: 'To try on footwear, choose a full-length photo where you are wearing shoes and both feet are visible.',
       RATE_LIMITED: 'Too many attempts. Please try again in {seconds} seconds.',
       UNAVAILABLE: 'Try-on is not available right now. Please try again later.',
       INVALID_PHOTO: "We couldn't read that photo. Please choose a JPEG, PNG or WebP image.",
@@ -105,6 +118,7 @@ export const STRINGS: Record<Locale, Strings> = {
       NETWORK: 'The connection was lost. Check your internet and try again.',
       TIMEOUT: 'This is taking longer than expected. Please try again.',
       JOB_FAILED: "We couldn't create your try-on this time. Please try again.",
+      RESULT_EXPIRED: 'This picture is more than an hour old. Tap “Try another photo” to start again.',
       GENERIC: 'Something went wrong. Please try again.',
     },
   },
@@ -124,6 +138,10 @@ export const STRINGS: Record<Locale, Strings> = {
     yourSize: 'आपका साइज़: {size}',
     pickSize: 'अपना साइज़ चुनें',
     pickSizeFirst: 'पहले साइज़ चुनें',
+    completeLook: 'लुक पूरा करें',
+    completeLookHint: 'इस फ़ोटो में जोड़ने के लिए किसी आइटम पर टैप करें।',
+    addingItem: 'आपके लुक में जोड़ा जा रहा है… लगभग 20 सेकंड।',
+    undoItem: '{name} हटाएँ',
     sizeSoldOut: 'इसमें {size} साइज़ खत्म हो गया है',
     tryIt: 'मुझ पर दिखाएँ',
     working: 'आपका लुक बन रहा है… इसमें करीब आधा मिनट लगता है।',
@@ -134,6 +152,7 @@ export const STRINGS: Record<Locale, Strings> = {
     tryAnother: 'दूसरी फ़ोटो से आज़माएँ',
     addToCart: 'कार्ट में जोड़ें',
     saveImage: 'सेव या शेयर करें',
+    viewFull: 'पूरी फ़ोटो देखें',
     saveHint: 'तस्वीर को दबाकर रखें (या राइट-क्लिक करें) और इमेज सेव करना चुनें।',
     close: 'बंद करें',
     disclaimer: 'यह सिर्फ़ एक विज़ुअल अंदाज़ा है, साइज़ की गारंटी नहीं। पीछे का व्यू अनुमान पर बना हो सकता है।',
@@ -141,6 +160,7 @@ export const STRINGS: Record<Locale, Strings> = {
       NO_PERSON: 'आपकी फ़ोटो में कोई व्यक्ति नहीं दिखा। कृपया अपनी साफ़ फ़ोटो चुनें, जिसमें आप सीधे खड़े हों।',
       MULTIPLE_PEOPLE: 'फ़ोटो में एक से ज़्यादा लोग हैं। कृपया सिर्फ़ आपकी फ़ोटो चुनें।',
       PERSON_TOO_SMALL: 'आप फ़ोटो में बहुत छोटे दिख रहे हैं या कट गए हैं। कम से कम कंधे और धड़ दिखने वाली फ़ोटो चुनें।',
+      NO_SHOES_ON: 'जूते आज़माने के लिए ऐसी पूरी फ़ोटो चुनें जिसमें आपने जूते पहने हों और दोनों पैर दिख रहे हों।',
       RATE_LIMITED: 'बहुत ज़्यादा कोशिशें हो गईं। कृपया {seconds} सेकंड बाद फिर कोशिश करें।',
       UNAVAILABLE: 'ट्राई-ऑन अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद कोशिश करें।',
       INVALID_PHOTO: 'यह फ़ोटो पढ़ी नहीं जा सकी। कृपया JPEG, PNG या WebP फ़ोटो चुनें।',
@@ -151,6 +171,7 @@ export const STRINGS: Record<Locale, Strings> = {
       NETWORK: 'कनेक्शन टूट गया। कृपया इंटरनेट जाँचकर फिर कोशिश करें।',
       TIMEOUT: 'इसमें ज़्यादा समय लग रहा है। कृपया फिर कोशिश करें।',
       JOB_FAILED: 'इस बार ट्राई-ऑन नहीं बन सका। कृपया फिर कोशिश करें।',
+      RESULT_EXPIRED: 'यह फ़ोटो एक घंटे से ज़्यादा पुरानी है। दोबारा शुरू करने के लिए “दूसरी फ़ोटो” पर टैप करें।',
       GENERIC: 'कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।',
     },
   },
@@ -170,6 +191,10 @@ export const STRINGS: Record<Locale, Strings> = {
     yourSize: 'مقاسك: {size}',
     pickSize: 'اختر مقاسك',
     pickSizeFirst: 'اختر المقاس أولاً',
+    completeLook: 'أكمل الإطلالة',
+    completeLookHint: 'اضغط على قطعة لإضافتها إلى هذه الصورة.',
+    addingItem: 'جارٍ إضافتها إلى إطلالتك… نحو 20 ثانية.',
+    undoItem: 'إزالة {name}',
     sizeSoldOut: 'المقاس {size} نفد من هذه القطعة',
     tryIt: 'أرني عليّ',
     working: 'جارٍ إنشاء إطلالتك… يستغرق ذلك نحو نصف دقيقة.',
@@ -180,6 +205,7 @@ export const STRINGS: Record<Locale, Strings> = {
     tryAnother: 'جرّب بصورة أخرى',
     addToCart: 'أضف إلى السلة',
     saveImage: 'حفظ أو مشاركة',
+    viewFull: 'عرض الصورة كاملة',
     saveHint: 'اضغط مطولاً على الصورة (أو انقر بزر الماوس الأيمن) واختر حفظ الصورة.',
     close: 'إغلاق',
     disclaimer: 'هذه معاينة بصرية فقط وليست ضماناً للمقاس. قد يكون العرض الخلفي تقديرياً.',
@@ -187,6 +213,7 @@ export const STRINGS: Record<Locale, Strings> = {
       NO_PERSON: 'لم نجد شخصاً في صورتك. اختر صورة واضحة لك وأنت واقف.',
       MULTIPLE_PEOPLE: 'في الصورة أكثر من شخص. اختر صورة لك وحدك.',
       PERSON_TOO_SMALL: 'تبدو صغيراً في الصورة أو مقصوصاً. اختر صورة تظهر الكتفين والجذع على الأقل.',
+      NO_SHOES_ON: 'لتجربة الأحذية، اختر صورة كاملة ترتدي فيها حذاءً وتظهر فيها قدماك.',
       RATE_LIMITED: 'محاولات كثيرة. حاول مرة أخرى بعد {seconds} ثانية.',
       UNAVAILABLE: 'التجربة غير متاحة حالياً. حاول لاحقاً.',
       INVALID_PHOTO: 'تعذّرت قراءة الصورة. اختر صورة بصيغة JPEG أو PNG أو WebP.',
@@ -197,6 +224,7 @@ export const STRINGS: Record<Locale, Strings> = {
       NETWORK: 'انقطع الاتصال. تحقق من الإنترنت وحاول مجدداً.',
       TIMEOUT: 'يستغرق الأمر وقتاً أطول من المتوقع. حاول مجدداً.',
       JOB_FAILED: 'تعذّر إنشاء التجربة هذه المرة. حاول مجدداً.',
+      RESULT_EXPIRED: 'مضى على هذه الصورة أكثر من ساعة. ابدأ من جديد بصورة أخرى.',
       GENERIC: 'حدث خطأ ما. حاول مجدداً.',
     },
   },
@@ -216,7 +244,9 @@ export function resolveLocale(requested: string | undefined, pageLang: string | 
 
 export const directionOf = (locale: Locale): 'rtl' | 'ltr' => (locale === 'ar' ? 'rtl' : 'ltr');
 
-const PHOTO_PROBLEMS = ['NO_PERSON', 'MULTIPLE_PEOPLE', 'PERSON_TOO_SMALL'] as const;
+const PHOTO_PROBLEMS = ['NO_PERSON', 'MULTIPLE_PEOPLE', 'PERSON_TOO_SMALL', 'NO_SHOES_ON'] as const;
+/** Whether the widget has its own wording for a photo problem the server reported. */
+export const isWordedProblem = (problem: string | undefined): boolean => PHOTO_PROBLEMS.some(item => item === problem);
 // What the shopper hears for problems that are the merchant's: never configuration or billing details.
 const UNAVAILABLE_CODES = new Set([
   'ORIGIN_NOT_ALLOWED',
@@ -233,6 +263,7 @@ const DIRECT_CODES = [
   'NETWORK',
   'TIMEOUT',
   'JOB_FAILED',
+  'RESULT_EXPIRED',
 ] as const;
 
 export interface ErrorInfo {

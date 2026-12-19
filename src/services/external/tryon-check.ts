@@ -20,7 +20,7 @@ const CHECK_TIMEOUT_MS = 20_000;
 // A size suggestion is a bonus: the upload does not wait long for it.
 const SIZE_TIMEOUT_MS = 8_000;
 
-export type PhotoProblem = 'NO_PERSON' | 'MULTIPLE_PEOPLE' | 'PERSON_TOO_SMALL' | 'NOT_CLOTHING';
+export type PhotoProblem = 'NO_PERSON' | 'MULTIPLE_PEOPLE' | 'PERSON_TOO_SMALL' | 'NOT_CLOTHING' | 'NO_SHOES_ON';
 
 export interface PhotoCheckInput {
   personBase64: string;
@@ -33,8 +33,9 @@ const personSchema = z.object({
   personCount: z.number(),
   torsoVisible: z.boolean(),
   isPhotoOfRealPerson: z.boolean(),
+  shoesOnVisible: z.boolean().optional(),
 });
-const garmentSchema = z.object({ showsClothingItem: z.boolean() });
+const garmentSchema = z.object({ showsClothingItem: z.boolean(), isFootwear: z.boolean().optional() });
 
 const PERSON_RESPONSE_SCHEMA = {
   type: 'OBJECT',
@@ -48,18 +49,25 @@ const PERSON_RESPONSE_SCHEMA = {
       type: 'BOOLEAN',
       description: 'A photograph of a real person, not a drawing, a product-only image or a mannequin',
     },
+    shoesOnVisible: {
+      type: 'BOOLEAN',
+      description:
+        'The feet are inside the picture AND the main person is wearing shoes or sandals. False for bare feet, socks only, or feet out of the frame',
+    },
   },
-  required: ['personCount', 'torsoVisible', 'isPhotoOfRealPerson'],
+  required: ['personCount', 'torsoVisible', 'isPhotoOfRealPerson', 'shoesOnVisible'],
 };
 const GARMENT_RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
     showsClothingItem: {
       type: 'BOOLEAN',
-      description: 'The main subject is a clothing item or outfit (worn by a model, on a mannequin, or laid flat)',
+      description:
+        'The main subject is a clothing item, outfit or pair of shoes (worn by a model, on a mannequin, or on its own)',
     },
+    isFootwear: { type: 'BOOLEAN', description: 'The item being sold is footwear: shoes, sandals, heels or boots' },
   },
-  required: ['showsClothingItem'],
+  required: ['showsClothingItem', 'isFootwear'],
 };
 
 const generateResponseSchema = z.object({
@@ -95,6 +103,18 @@ function personProblemOf(person: z.infer<typeof personSchema>): PhotoProblem | n
   return null;
 }
 
+/**
+ * The try-on model only swaps footwear that is already worn: on bare or hidden feet it returns the photo
+ * unchanged, which the shopper would be charged for (checked against the model on 2026-12-18).
+ */
+function garmentProblemOf(
+  person: z.infer<typeof personSchema>,
+  garment: z.infer<typeof garmentSchema>
+): PhotoProblem | null {
+  if (!garment.showsClothingItem) return 'NOT_CLOTHING';
+  return garment.isFootwear && person.shoesOnVisible === false ? 'NO_SHOES_ON' : null;
+}
+
 const askAboutPerson = (image: { base64: string; contentType: string }) =>
   askJson(
     'You are validating a photo for a virtual clothing try-on. Describe only what is visible about the people in it.',
@@ -126,7 +146,7 @@ export async function findPhotoProblem(input: PhotoCheckInput): Promise<PhotoPro
       ),
     ]);
 
-    return personProblemOf(person) ?? (garment.showsClothingItem ? null : 'NOT_CLOTHING');
+    return personProblemOf(person) ?? garmentProblemOf(person, garment);
   } catch (error) {
     console.warn('Photo pre-check unavailable, continuing without it', error instanceof Error ? error.message : error);
     return null;

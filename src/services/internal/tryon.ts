@@ -41,13 +41,18 @@ export const PHOTO_PROBLEM_MESSAGES: Record<PhotoProblem, string> = {
     'You are too small or cut off in your photo. Upload a photo that shows at least your shoulders and torso. You have not been charged.',
   NOT_CLOTHING:
     "The product image doesn't show a piece of clothing. Upload a clear photo of the garment. You have not been charged.",
+  NO_SHOES_ON:
+    'To try on footwear, upload a full-length photo where you are already wearing shoes and both feet are visible. You have not been charged.',
 };
 
 const isPhotoProblem = (value: string | null): value is PhotoProblem =>
   value !== null && Object.hasOwn(PHOTO_PROBLEM_MESSAGES, value);
 
-const failureMessage = (storedError: string | null) =>
-  isPhotoProblem(storedError) ? PHOTO_PROBLEM_MESSAGES[storedError] : GENERIC_FAILURE;
+// The code goes along with a photo problem so the widget can word it in the shopper's language.
+const failedStatus = (storedError: string | null) =>
+  isPhotoProblem(storedError)
+    ? { status: 'failed' as const, error: PHOTO_PROBLEM_MESSAGES[storedError], problem: storedError }
+    : { status: 'failed' as const, error: GENERIC_FAILURE };
 
 class PhotoRejectedError extends Error {
   constructor(readonly problem: PhotoProblem) {
@@ -73,7 +78,7 @@ export type TryOnStatusResult =
       /** True while side/back views are still being generated. */
       extrasPending: boolean;
     }
-  | { status: 'failed'; error: string };
+  | { status: 'failed'; error: string; problem?: PhotoProblem };
 
 interface FrontViewResult {
   image: TryOnImage;
@@ -305,7 +310,7 @@ async function buildStatus(job: ProcessableJob): Promise<TryOnStatusResult> {
       extrasPending,
     };
   }
-  if (job.status === 'FAILED') return { status: 'failed', error: failureMessage(job.error) };
+  if (job.status === 'FAILED') return failedStatus(job.error);
 
   if (job.updatedAt < staleBefore && (await repo.failStaleJob(job.id, staleBefore, GENERIC_FAILURE))) {
     return { status: 'failed', error: GENERIC_FAILURE };

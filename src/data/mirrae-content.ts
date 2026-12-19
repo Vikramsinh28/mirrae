@@ -178,6 +178,6 @@ export const FAQS: readonly FaqItem[] = [
   {
     question: 'Which products does it support?',
     answer:
-      'Mirrae is built for apparel such as tops, bottoms and dresses. Footwear and accessories are not supported yet.',
+      'Mirrae is built for apparel such as tops, bottoms and dresses. Footwear works only when the photo already shows shoes being worn. Accessories are not supported yet.',
   },
 ];

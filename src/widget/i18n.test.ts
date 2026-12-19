@@ -50,6 +50,13 @@ describe('errorText', () => {
     expect(errorText(strings, { code: 'PHOTO_PROBLEM', problem: 'PERSON_TOO_SMALL' })).toBe(strings.errors.PERSON_TOO_SMALL);
   });
 
+  test('asks for a photo with shoes on, in every language', () => {
+    for (const each of Object.values(STRINGS)) {
+      expect(errorText(each, { code: 'PHOTO_PROBLEM', problem: 'NO_SHOES_ON' })).toBe(each.errors.NO_SHOES_ON);
+      expect(each.errors.NO_SHOES_ON).toBeTruthy();
+    }
+  });
+
   test('asks the shopper to wait the number of seconds the server asked for', () => {
     expect(errorText(strings, { code: 'RATE_LIMITED', retryAfterMs: 4200 })).toContain('5');
   });

@@ -36,7 +36,7 @@ export const MODAL_CSS = `
   font-size: 20px; line-height: 1; color: #555;
 }
 .x:hover { background: #f0f0f0; }
-.x:focus-visible, .link:focus-visible, .thumb:focus-visible, .pick:focus-visible, .go:focus-visible, .ghost:focus-visible {
+.x:focus-visible, .link:focus-visible, .thumb:focus-visible, .pick:focus-visible, .go:focus-visible, .ghost:focus-visible, .zoom:focus-visible, .viewer-x:focus-visible, .match:focus-visible, .undo:focus-visible {
   outline: 3px solid var(--mirrae-color); outline-offset: 2px;
 }
 .tips { margin: 0 0 14px; color: #555; }
@@ -85,6 +85,17 @@ export const MODAL_CSS = `
   background: #f3f3f3; border-radius: 12px; overflow: hidden;
 }
 .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.zoom { display: block; border: 0; padding: 0; cursor: zoom-in; }
+.zoom .hint {
+  position: absolute; inset-inline-end: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .6); color: #fff; font-size: 16px; line-height: 1;
+}
+.viewer { position: absolute; inset: 0; z-index: 1; background: #000; cursor: zoom-out; }
+.viewer img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.viewer-x {
+  all: unset; position: absolute; top: calc(12px + env(safe-area-inset-top)); inset-inline-end: 12px; width: 40px; height: 40px;
+  border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: #fff; color: #111; font-size: 24px; line-height: 1;
+}
 .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(100%, 330px); margin: 10px auto 0; }
 .thumb {
   all: unset; box-sizing: border-box; position: relative; cursor: pointer; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden;
@@ -99,6 +110,20 @@ export const MODAL_CSS = `
 }
 .thumb .wait { position: absolute; inset: 0; display: grid; place-items: center; }
 .note { margin: 10px 0 0; color: #555; font-size: 13px; }
+.dialog:focus { outline: none; }
+.undo { all: unset; box-sizing: border-box; display: block; margin: 10px auto 0; padding: 6px 12px; border: 1px solid #ccc; border-radius: 999px; font-size: 13px; cursor: pointer; }
+.look { margin: 14px 0 0; }
+.look-title { margin: 0; font-weight: 700; }
+.look .note { margin-top: 2px; }
+.look-busy { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 13px; color: #333; }
+.look-busy .spin { width: 16px; height: 16px; border-width: 2px; flex: none; }
+.look-list { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding: 4px; }
+.match { all: unset; box-sizing: border-box; flex: none; width: 76px; cursor: pointer; border-radius: 10px; text-align: center; }
+.match img { display: block; width: 76px; height: 96px; object-fit: cover; border-radius: 10px; background: #f3f3f3; border: 2px solid transparent; }
+.match span { display: block; margin-top: 4px; font-size: 11px; line-height: 1.25; max-height: 2.5em; overflow: hidden; }
+.match[aria-pressed='true'] img { border-color: var(--mirrae-color); }
+.match:disabled { cursor: wait; }
+.match:disabled:not([aria-pressed='true']) { opacity: .45; }
 .fine { margin: 10px 0 0; color: #777; font-size: 12px; }
 .row { display: flex; gap: 8px; margin-top: 14px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -604,6 +604,7 @@ describe('TryOnService.getStatus', () => {
     ['MULTIPLE_PEOPLE', /more than one/i],
     ['PERSON_TOO_SMALL', /shoulders|torso/i],
     ['NOT_CLOTHING', /clothing|garment/i],
+    ['NO_SHOES_ON', /wearing shoes/i],
   ])('explains a %s failure to the user in plain words and says they were not charged', async (code, pattern) => {
     r.findTryOnJobForUser.mockResolvedValue({
       id: 'job-1',
@@ -616,6 +617,8 @@ describe('TryOnService.getStatus', () => {
 
     expect(status).toMatchObject({ status: 'failed', error: expect.stringMatching(pattern) });
     expect(status).toMatchObject({ error: expect.stringMatching(/not been charged/i) });
+    // The widget words this itself, in the shopper's language, so it needs the code too.
+    expect(status).toMatchObject({ problem: code });
   });
 
   test('never exposes an unknown stored error string to the user', async () => {

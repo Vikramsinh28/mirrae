@@ -229,11 +229,13 @@ export class StorefrontService {
       personImageKey: input.photoKey,
       productImageKey,
       consent: input.consent,
-      // A hosted store's own setting and a Shopify shop's plan decide how many views are paid for, whatever the
-      // visitor's request says; other shops pay per view as asked.
+      // A hosted store's own setting and a Shopify shop's plan cap how many views are paid for: a visitor can ask
+      // for fewer (an item added to a look is front only), never for more. Other shops pay per view as asked.
       views:
         shop.platform === 'HOSTED'
-          ? parseStoreConfig(shop.storefrontConfig).views
+          ? input.views === 'single'
+            ? 'single'
+            : parseStoreConfig(shop.storefrontConfig).views
           : shop.platform === 'SHOPIFY'
             ? viewsForPlan(shop.plan, input.views)
             : input.views,
